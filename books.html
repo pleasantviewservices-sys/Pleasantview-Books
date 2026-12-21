@@ -4143,6 +4143,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function InvoiceList(_ref) {
   var data = _ref.data,
     openInvoice = _ref.openInvoice,
@@ -4159,6 +4169,10 @@ function InvoiceList(_ref) {
     _useState4 = _slicedToArray(_useState3, 2),
     q = _useState4[0],
     setQ = _useState4[1];
+  var _useState5 = useState("new"),
+    _useState6 = _slicedToArray(_useState5, 2),
+    ord = _useState6[0],
+    setOrd = _useState6[1];
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
@@ -4177,7 +4191,7 @@ function InvoiceList(_ref) {
   }).filter(function (r) {
     return (f === "Archived" ? isArch(r.i) : !isArch(r.i) && (f === "All" || (f === "Follow-up" ? needsChase(r) : f === "Partial" ? r.s !== "Draft" && r.c.paid > 0 && r.c.balance > 0.005 : r.s === f))) && (!q || (custName(r.i.customerId) + r.i.number).toLowerCase().includes(q.toLowerCase()));
   }).sort(function (a, b) {
-    return (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id;
+    return (ord === "old" ? -1 : 1) * ((b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id);
   });
   var total = r2(rows.reduce(function (s, r) {
     return s + r.c.total;
@@ -4211,13 +4225,62 @@ function InvoiceList(_ref) {
     style: _objectSpread(_objectSpread({}, inputStyle), {}, {
       marginBottom: 12
     })
-  }), React.createElement(Chips, {
+  }), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+      gap: 10,
+      marginBottom: 14
+    }
+  }, React.createElement(Select, {
+    label: "Show",
+    "data-invshow": true,
     value: f,
-    onChange: setF,
-    options: ["All", "Follow-up", "Draft", "Sent", "Partial", "Overdue", "Paid"].concat(_toConsumableArray(data.invoices.some(function (i) {
+    onChange: function onChange(ev) {
+      return setF(ev.target.value);
+    },
+    options: [{
+      v: "All",
+      l: "All invoices"
+    }, {
+      v: "Follow-up",
+      l: "Follow-up"
+    }, {
+      v: "Draft",
+      l: "Drafts"
+    }, {
+      v: "Sent",
+      l: "Sent"
+    }, {
+      v: "Partial",
+      l: "Partly paid"
+    }, {
+      v: "Overdue",
+      l: "Overdue"
+    }, {
+      v: "Paid",
+      l: "Paid"
+    }].concat(data.invoices.some(function (i) {
       return i.archived || archC[i.customerId];
-    }) ? ["Archived"] : []))
-  }), rows.length === 0 ? React.createElement(Empty, {
+    }) ? [{
+      v: "Archived",
+      l: "Archived"
+    }] : [])
+  }), React.createElement(Select, {
+    label: "Order",
+    "data-invord": true,
+    value: ord,
+    onChange: function onChange(ev) {
+      return setOrd(ev.target.value);
+    },
+    options: [{
+      v: "new",
+      l: "Newest to oldest"
+    }, {
+      v: "old",
+      l: "Oldest to newest"
+    }]
+  })), rows.length === 0 ? React.createElement(Empty, {
     icon: "file",
     title: "No invoices here",
     sub: f === "All" ? "Create one with the New button." : "Nothing with that status."
@@ -6862,33 +6925,51 @@ function Customers(_ref32) {
     }, r.address, " \xB7 ", r.src)));
   }))));
 }
-function CustomerEditor(_ref33) {
-  var c = _ref33.c,
-    invoices = _ref33.invoices,
-    onSave = _ref33.onSave,
-    onClose = _ref33.onClose,
-    onDelete = _ref33.onDelete,
-    onArchive = _ref33.onArchive,
-    onRestore = _ref33.onRestore,
-    openInvoice = _ref33.openInvoice;
-  var _useState71 = useState(c),
-    _useState72 = _slicedToArray(_useState71, 2),
-    f = _useState72[0],
-    setF = _useState72[1];
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function CustomerEditor(_ref) {
+  var c = _ref.c,
+    invoices = _ref.invoices,
+    onSave = _ref.onSave,
+    onClose = _ref.onClose,
+    onDelete = _ref.onDelete,
+    onArchive = _ref.onArchive,
+    onRestore = _ref.onRestore,
+    openInvoice = _ref.openInvoice;
+  var _useState = useState(c),
+    _useState2 = _slicedToArray(_useState, 2),
+    f = _useState2[0],
+    setF = _useState2[1];
   var set = function set(k, v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, k, v));
     });
   };
-  return /*#__PURE__*/React.createElement(Sheet, {
+  var _useState3 = useState("new"),
+    _useState4 = _slicedToArray(_useState3, 2),
+    iOrd = _useState4[0],
+    setIOrd = _useState4[1];
+  var _useState5 = useState("All"),
+    _useState6 = _slicedToArray(_useState5, 2),
+    iShow = _useState6[0],
+    setIShow = _useState6[1];
+  return React.createElement(Sheet, {
     title: c.isNew ? "New customer" : "Customer",
     onClose: onClose,
-    footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
       style: {
         flex: 1
       }
-    }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
       disabled: !f.name.trim(),
       style: {
@@ -6899,35 +6980,35 @@ function CustomerEditor(_ref33) {
         return onSave(f);
       }
     }, "Save"))
-  }, /*#__PURE__*/React.createElement(TextIn, {
+  }, React.createElement(TextIn, {
     label: "Contact name",
     value: f.name,
     onChange: function onChange(e) {
       return set("name", e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "Business (optional)",
     value: f.business || "",
     onChange: function onChange(e) {
       return set("business", e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "Email",
     type: "email",
     value: f.email || "",
     onChange: function onChange(e) {
       return set("email", e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "Phone",
     type: "tel",
     value: f.phone || "",
     onChange: function onChange(e) {
       return set("phone", e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(Field, {
+  }), React.createElement(Field, {
     label: "Address"
-  }, /*#__PURE__*/React.createElement("textarea", {
+  }, React.createElement("textarea", {
     rows: 2,
     value: f.address || "",
     onChange: function onChange(e) {
@@ -6936,7 +7017,7 @@ function CustomerEditor(_ref33) {
     style: _objectSpread(_objectSpread({}, inputStyle), {}, {
       resize: "vertical"
     })
-  })), /*#__PURE__*/React.createElement("label", {
+  })), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -6946,7 +7027,7 @@ function CustomerEditor(_ref33) {
       marginBottom: 12,
       cursor: "pointer"
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: !!f.useBilling,
     onChange: function onChange(e) {
@@ -6957,7 +7038,7 @@ function CustomerEditor(_ref33) {
       height: 18,
       accentColor: T.green
     }
-  }), " Bill to a numbered or legal company"), f.useBilling && /*#__PURE__*/React.createElement("div", {
+  }), " Bill to a numbered or legal company"), f.useBilling && React.createElement("div", {
     style: {
       background: T.card2,
       border: "1px solid ".concat(T.line),
@@ -6965,17 +7046,17 @@ function CustomerEditor(_ref33) {
       padding: "14px 14px 2px",
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement(TextIn, {
+  }, React.createElement(TextIn, {
     label: "Company name for invoices",
     value: f.billingName || "",
     onChange: function onChange(e) {
       return set("billingName", e.target.value);
     },
     placeholder: "e.g. 2140322 Ontario Inc"
-  }), /*#__PURE__*/React.createElement(Field, {
+  }), React.createElement(Field, {
     label: "Billing address (if different)",
     hint: "Leave blank to use the address above."
-  }, /*#__PURE__*/React.createElement("textarea", {
+  }, React.createElement("textarea", {
     rows: 2,
     value: f.billingAddress || "",
     onChange: function onChange(e) {
@@ -6984,18 +7065,18 @@ function CustomerEditor(_ref33) {
     style: _objectSpread(_objectSpread({}, inputStyle), {}, {
       resize: "vertical"
     })
-  })), /*#__PURE__*/React.createElement("div", {
+  })), React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       margin: "-6px 0 12px",
       lineHeight: 1.5
     }
-  }, "Invoices, emails and PDFs will show the contact name, then this company, then the billing address. Lists in the app still show the contact or business name.")), !c.isNew && invoices.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "Invoices, emails and PDFs will show the contact name, then this company, then the billing address. Lists in the app still show the contact or business name.")), !c.isNew && invoices.length > 0 && React.createElement("div", {
     style: {
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       fontSize: 11,
       fontWeight: 700,
@@ -7004,8 +7085,59 @@ function CustomerEditor(_ref33) {
       letterSpacing: "0.07em",
       marginBottom: 8
     }
-  }, "Invoices"), invoices.map(function (i) {
-    return /*#__PURE__*/React.createElement("div", {
+  }, "Invoices"), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 8,
+      marginBottom: 8
+    }
+  }, React.createElement(Select, {
+    label: "Show",
+    "data-custinvshow": true,
+    value: iShow,
+    onChange: function onChange(ev) {
+      return setIShow(ev.target.value);
+    },
+    options: [{
+      v: "All",
+      l: "All"
+    }, {
+      v: "Draft",
+      l: "Drafts"
+    }, {
+      v: "Sent",
+      l: "Sent"
+    }, {
+      v: "Partial",
+      l: "Partly paid"
+    }, {
+      v: "Overdue",
+      l: "Overdue"
+    }, {
+      v: "Paid",
+      l: "Paid"
+    }]
+  }), React.createElement(Select, {
+    label: "Order",
+    "data-custinvord": true,
+    value: iOrd,
+    onChange: function onChange(ev) {
+      return setIOrd(ev.target.value);
+    },
+    options: [{
+      v: "new",
+      l: "Newest to oldest"
+    }, {
+      v: "old",
+      l: "Oldest to newest"
+    }]
+  })), invoices.filter(function (i) {
+    return iShow === "All" || statusOf(i) === iShow;
+  }).slice().sort(function (a, b) {
+    return (iOrd === "old" ? -1 : 1) * ((b.issueDate || "").localeCompare(a.issueDate || "") || b.id - a.id);
+  }).map(function (i) {
+    return React.createElement("div", {
       key: i.id,
       onClick: function onClick() {
         return openInvoice(i.id);
@@ -7022,30 +7154,30 @@ function CustomerEditor(_ref33) {
         color: T.mid,
         fontSize: 14
       }
-    }, /*#__PURE__*/React.createElement("span", null, i.number), /*#__PURE__*/React.createElement("span", null, money(calc(i).total), " \xB7 ", /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", null, i.number), React.createElement("span", null, money(calc(i).total), " \xB7 ", React.createElement("span", {
       style: {
         color: STATUS_STYLE[statusOf(i)].c
       }
     }, statusOf(i))));
-  })), !c.isNew && (c.archived ? /*#__PURE__*/React.createElement(Btn, {
+  })), !c.isNew && (c.archived ? React.createElement(Btn, {
     onClick: onRestore,
     style: {
       width: "100%",
       marginBottom: 8
     }
-  }, "Restore customer and invoices") : /*#__PURE__*/React.createElement(Btn, {
+  }, "Restore customer and invoices") : React.createElement(Btn, {
     onClick: onArchive,
     style: {
       width: "100%",
       marginBottom: 8
     }
-  }, "Archive customer and invoices")), !c.isNew && /*#__PURE__*/React.createElement(Btn, {
+  }, "Archive customer and invoices")), !c.isNew && React.createElement(Btn, {
     kind: "danger",
     onClick: onDelete,
     style: {
       width: "100%"
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "trash",
     size: 16
   }), " Delete customer"));
