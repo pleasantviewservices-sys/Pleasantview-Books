@@ -8461,7 +8461,8 @@ function DupGroups(_ref) {
     onOpen = _ref.onOpen,
     onKeep = _ref.onKeep,
     onOk = _ref.onOk,
-    onView = _ref.onView;
+    onView = _ref.onView,
+    onDel = _ref.onDel;
   var _useState = useState({}),
     _useState2 = _slicedToArray(_useState, 2),
     cmp = _useState2[0],
@@ -8722,7 +8723,16 @@ function DupGroups(_ref) {
         style: {
           flex: 1
         }
-      }, "Open")));
+      }, "Open"), onDel && React.createElement(Btn, {
+        "data-dupdel": true,
+        kind: "danger",
+        onClick: function onClick() {
+          return onDel(e);
+        },
+        style: {
+          flex: 1
+        }
+      }, "Delete")));
     }), nR > 0 && !c.res && React.createElement(Btn, {
       "data-dupread": true,
       disabled: !!c.busy,
@@ -8770,6 +8780,18 @@ function DupGroups(_ref) {
     }, "Not duplicates"));
   }));
 }
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 var _excluded = ["isNew"];
 
 
@@ -9082,6 +9104,9 @@ function Expenses(_ref) {
   })), dup ? React.createElement(DupGroups, {
     groups: groups,
     exps: data.expenses,
+    onDel: function onDel(x) {
+      return setDel(x);
+    },
     onOpen: function onOpen(x) {
       return setEdit(x);
     },
@@ -9242,7 +9267,7 @@ function Expenses(_ref) {
     },
     onYes: function onYes() {
       save("expenses", data.expenses.filter(function (y) {
-        return y.id !== del.id;
+        return y !== del && y.id !== del.id;
       }));
       setDel(null);
       setEdit(null);
