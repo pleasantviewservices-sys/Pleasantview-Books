@@ -10669,6 +10669,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -10690,10 +10700,6 @@ function ExpenseEditor(_ref) {
     _useState4 = _slicedToArray(_useState3, 2),
     busy = _useState4[0],
     setBusy = _useState4[1];
-  var _useState5 = useState((parseFloat(e.hst) || 0) > 0),
-    _useState6 = _slicedToArray(_useState5, 2),
-    hstTouched = _useState6[0],
-    setHstTouched = _useState6[1];
   var set = function set(k, v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, k, v));
@@ -10710,6 +10716,13 @@ function ExpenseEditor(_ref) {
   var tipFor = function tipFor(p) {
     return p.sub === DINE ? p.tip : "";
   };
+  var _useState5 = useState(function () {
+      var h = parseFloat(e.hst) || 0;
+      return h > 0 && Math.abs(h - (parseFloat(autoHst(e.amount, e.category, tipFor(e))) || 0)) > 0.011;
+    }),
+    _useState6 = _slicedToArray(_useState5, 2),
+    hstTouched = _useState6[0],
+    setHstTouched = _useState6[1];
   var setAmount = function setAmount(v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, {
@@ -11033,11 +11046,11 @@ function ExpenseEditor(_ref) {
     inputMode: "decimal",
     value: f.hst,
     onChange: function onChange(ev) {
-      setHstTouched(true);
+      setHstTouched(ev.target.value !== "");
       set("hst", ev.target.value);
     },
     placeholder: "0.00",
-    hint: isDine ? undefined : "Auto-filled from the total. Edit if the receipt shows a different amount."
+    hint: isDine ? undefined : "Auto-filled from the total. Edit if the receipt shows a different amount. Clear the box to switch auto-fill back on."
   }), isDine && React.createElement(TextIn, {
     label: "Tip included ($)",
     "data-extip": true,
