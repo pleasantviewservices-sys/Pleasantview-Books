@@ -9748,6 +9748,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -9826,6 +9838,9 @@ function Expenses(_ref) {
   var hst = r2(list.reduce(function (s, e) {
     return s + (parseFloat(e.hst) || 0);
   }, 0));
+  var tips = r2(list.reduce(function (s, e) {
+    return s + tipOf(e);
+  }, 0));
   var groups = expDupes(data.expenses, data.settings.dupOk || []);
   var vendorList = function () {
     var cnt = {},
@@ -9873,7 +9888,7 @@ function Expenses(_ref) {
   };
   return React.createElement("div", null, React.createElement(H, {
     title: "Expenses",
-    sub: dup ? groups.length + " set" + (groups.length === 1 ? "" : "s") + " of possible duplicates" : "".concat(money(total), " \xB7 HST paid ").concat(money(hst)),
+    sub: dup ? groups.length + " set" + (groups.length === 1 ? "" : "s") + " of possible duplicates" : "".concat(money(total), " \xB7 HST paid ").concat(money(hst)).concat(tips > 0 ? " · Tips " + money(tips) : ""),
     right: ro ? null : React.createElement("div", {
       style: {
         display: "flex",
@@ -10178,6 +10193,7 @@ function Expenses(_ref) {
       size: 16
     }))));
   })), edit && React.createElement(ExpenseEditor, {
+    allExp: data.expenses,
     vendors: vendorList,
     settings: data.settings,
     onAddSub: function onAddSub(m, v) {
@@ -10640,6 +10656,19 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var tipOf = function tipOf(e) {
+  return parseFloat(e && e.tip) || 0;
+};
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -10651,7 +10680,8 @@ function ExpenseEditor(_ref) {
     settings = _ref.settings,
     onSubs = _ref.onSubs,
     onAddSub = _ref.onAddSub,
-    vendors = _ref.vendors;
+    vendors = _ref.vendors,
+    allExp = _ref.allExp;
   var _useState = useState(e),
     _useState2 = _slicedToArray(_useState, 2),
     f = _useState2[0],
@@ -10672,14 +10702,19 @@ function ExpenseEditor(_ref) {
   var rateFor = function rateFor(cat) {
     return NO_HST_CATS.includes(cat) ? 0 : defaultRate;
   };
-  var autoHst = function autoHst(amt, cat) {
-    return amt ? String(r2((parseFloat(amt) || 0) * rateFor(cat) / (100 + rateFor(cat)))) : "";
+  var DINE = "Restaurants/Dining";
+  var isDine = f.sub === DINE;
+  var autoHst = function autoHst(amt, cat, tip) {
+    return amt ? String(r2(Math.max(0, (parseFloat(amt) || 0) - (parseFloat(tip) || 0)) * rateFor(cat) / (100 + rateFor(cat)))) : "";
+  };
+  var tipFor = function tipFor(p) {
+    return p.sub === DINE ? p.tip : "";
   };
   var setAmount = function setAmount(v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, {
         amount: v,
-        hst: hstTouched ? p.hst : autoHst(v, p.category)
+        hst: hstTouched ? p.hst : autoHst(v, p.category, tipFor(p))
       });
     });
   };
@@ -10687,10 +10722,26 @@ function ExpenseEditor(_ref) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, {
         category: cat,
-        hst: hstTouched ? p.hst : autoHst(p.amount, cat)
+        hst: hstTouched ? p.hst : autoHst(p.amount, cat, tipFor(p))
       });
     });
   };
+  var setTip = function setTip(v) {
+    return setF(function (p) {
+      return _objectSpread(_objectSpread({}, p), {}, {
+        tip: v,
+        hst: hstTouched ? p.hst : autoHst(p.amount, p.category, v)
+      });
+    });
+  };
+  var tipRange = periodRange("ytd");
+  var tipOthers = (allExp || []).filter(function (x) {
+    return x.id !== f.id && tipOf(x) > 0 && inRange(x.date, tipRange);
+  });
+  var tipYear = r2(tipOthers.reduce(function (s, x) {
+    return s + tipOf(x);
+  }, 0) + (isDine && inRange(f.date, tipRange) ? tipOf(f) : 0));
+  var tipCount = tipOthers.length + (isDine && tipOf(f) > 0 && inRange(f.date, tipRange) ? 1 : 0);
   var _useState7 = useState(false),
     _useState8 = _slicedToArray(_useState7, 2),
     newSub = _useState8[0],
@@ -10710,7 +10761,7 @@ function ExpenseEditor(_ref) {
         main: m,
         sub: sb,
         category: cat,
-        hst: hstTouched ? p.hst : autoHst(p.amount, cat)
+        hst: hstTouched ? p.hst : autoHst(p.amount, cat, sb === DINE ? p.tip : "")
       });
     });
   };
@@ -10830,7 +10881,12 @@ function ExpenseEditor(_ref) {
         opacity: ok && !busy ? 1 : 0.45
       },
       onClick: function onClick() {
-        return onSave(f);
+        var g = f;
+        if (!isDine) {
+          g = Object.assign({}, f);
+          delete g.tip;
+        }
+        onSave(g);
       }
     }, "Save"))
   }, React.createElement(TextIn, {
@@ -10965,7 +11021,13 @@ function ExpenseEditor(_ref) {
       return setAmount(ev.target.value);
     },
     placeholder: "0.00"
-  })), React.createElement(TextIn, {
+  })), React.createElement("div", {
+    style: isDine ? {
+      display: "grid",
+      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
+      gap: 10
+    } : undefined
+  }, React.createElement(TextIn, {
     label: "HST included ($)",
     type: "number",
     inputMode: "decimal",
@@ -10975,8 +11037,34 @@ function ExpenseEditor(_ref) {
       set("hst", ev.target.value);
     },
     placeholder: "0.00",
-    hint: "Auto-filled from the total. Edit if the receipt shows a different amount."
-  }), CAT_HINTS[f.category] && React.createElement("div", {
+    hint: isDine ? undefined : "Auto-filled from the total. Edit if the receipt shows a different amount."
+  }), isDine && React.createElement(TextIn, {
+    label: "Tip included ($)",
+    "data-extip": true,
+    type: "number",
+    inputMode: "decimal",
+    value: f.tip || "",
+    onChange: function onChange(ev) {
+      return setTip(ev.target.value);
+    },
+    placeholder: "0.00"
+  })), isDine && React.createElement("div", {
+    "data-tiptotal": true,
+    style: {
+      background: "rgba(74,222,128,0.07)",
+      border: "1px solid rgba(74,222,128,0.25)",
+      color: T.green,
+      borderRadius: 8,
+      padding: "9px 12px",
+      fontSize: 12,
+      lineHeight: 1.5,
+      margin: "-4px 0 14px"
+    }
+  }, React.createElement("b", null, "Tips this fiscal year: ", money(tipYear)), tipCount > 0 ? " · " + tipCount + " meal" + (tipCount === 1 ? "" : "s") : "", React.createElement("br", null), React.createElement("span", {
+    style: {
+      color: T.dim
+    }
+  }, "The tip is part of the total paid. HST is worked out on the total less the tip.")), CAT_HINTS[f.category] && React.createElement("div", {
     style: {
       background: "rgba(251,191,36,0.07)",
       border: "1px solid rgba(251,191,36,0.25)",
@@ -16405,6 +16493,9 @@ function computeYearEnd(data, start, end) {
     mealsRows = exps.filter(function (e) {
       return e.category === "Meals";
     });
+  var mealTips = r2(exps.reduce(function (s, e) {
+    return s + tipOf(e);
+  }, 0));
   return {
     custName: custName,
     issued: issued,
@@ -16426,7 +16517,8 @@ function computeYearEnd(data, start, end) {
     missingReceipts: missingReceipts,
     noHst: noHst,
     noCust: noCust,
-    mealsRows: mealsRows
+    mealsRows: mealsRows,
+    mealTips: mealTips
   };
 }
 function yearEndPdf(data, R, start, end, label) {
@@ -16449,7 +16541,7 @@ function yearEndPdf(data, R, start, end, label) {
     var o = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
     doc.setFont("helvetica", o.bold ? "bold" : "normal");
     doc.setFontSize(o.size || 10);
-    _callSpread(doc.setTextColor, doc, _toConsumableArray(o.color || K));
+    doc.setTextColor.apply(doc, o.color || K);
     doc.text(String(txt), x, yy, {
       align: o.align || "left",
       maxWidth: o.maxWidth
@@ -16558,8 +16650,12 @@ function yearEndPdf(data, R, start, end, label) {
     rule: true
   });
   R.cats.forEach(function (c) {
-    return line("".concat(c.cat, "  (GIFI ").concat(c.gifi[0], ")"), money(c.net), {
+    line("".concat(c.cat, "  (GIFI ").concat(c.gifi[0], ")"), money(c.net), {
       indent: 14
+    });
+    if (c.cat === "Meals" && R.mealTips > 0) line("of which tips (no HST on tips)", money(R.mealTips), {
+      indent: 28,
+      color: D
     });
   });
   y += 4;
@@ -16746,7 +16842,7 @@ function yearEndPdf(data, R, start, end, label) {
   if (R.noHst.length) flags.push("".concat(R.noHst.length, " expense").concat(R.noHst.length > 1 ? "s have" : " has", " no HST recorded in a category that normally carries HST (see expenses.csv, column \"HST\")."));
   if (R.mealsRows.length) flags.push("Meals total ".concat(money(r2(R.mealsRows.reduce(function (s, e) {
     return s + (parseFloat(e.amount) || 0);
-  }, 0))), " paid. Only 50% is generally deductible, and input tax credits are also limited to 50%. The figures above are not adjusted."));
+  }, 0))), " paid. Only 50% is generally deductible, and input tax credits are also limited to 50%. The figures above are not adjusted.") + (R.mealTips > 0 ? " Tips included in that total: ".concat(money(R.mealTips), ". Tips carry no HST, so they earn no input tax credit.") : ""));
   if (R.drafts.length) flags.push("".concat(R.drafts.length, " draft invoice").concat(R.drafts.length > 1 ? "s are" : " is", " dated in the year and excluded from revenue."));
   if (R.noCust.length) flags.push("".concat(R.noCust.length, " invoice").concat(R.noCust.length > 1 ? "s have" : " has", " no client assigned."));
   flags.push("Not tracked in this app: payroll and source deductions (CPP, EI, EHT, T4s), subcontractor T4A slips, fixed assets and CCA, loan principal repayments and balances (the BDC loan), shareholder loan, dividends and owner transactions, bank reconciliation, accounts payable at year end, and prepaid or deferred revenue (e.g. snow contracts billed in advance).");
@@ -16852,13 +16948,13 @@ function _buildYearEndZip() {
           }, {
             sheet: "Expenses",
             file: "expenses.csv",
-            head: ["Date", "Vendor", "Category", "GIFI code", "Total paid", "HST (ITC)", "Net of HST", "Paid with", "Notes", "Receipt file"],
-            types: "dsssmmmsss",
+            head: ["Date", "Vendor", "Category", "GIFI code", "Total paid", "HST (ITC)", "Net of HST", "Tip (in total paid)", "Paid with", "Notes", "Receipt file"],
+            types: "dsssmmmmsss",
             sum: true,
             rows: R.exps.sort(function (a, b) {
               return a.date.localeCompare(b.date);
             }).map(function (e) {
-              return [e.date, e.vendor || "", e.category, (GIFI[e.category] || GIFI.Other)[0], n2(e.amount), n2(e.hst), r2(n2(e.amount) - n2(e.hst)), e.method || "", e.notes || "", recName.get(e.id) || ""];
+              return [e.date, e.vendor || "", e.category, (GIFI[e.category] || GIFI.Other)[0], n2(e.amount), n2(e.hst), r2(n2(e.amount) - n2(e.hst)), tipOf(e) || "", e.method || "", e.notes || "", recName.get(e.id) || ""];
             })
           }, {
             sheet: "Expenses by category",
