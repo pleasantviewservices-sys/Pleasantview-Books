@@ -1424,7 +1424,6 @@ function detectReceipt(img) {
     lum[i] = l;
     hist[Math.min(255, l | 0)]++;
   }
-  // Otsu threshold
   var sum = 0;
   for (var _i = 0; _i < 256; _i++) sum += _i * hist[_i];
   var wB = 0,
@@ -1446,9 +1445,7 @@ function detectReceipt(img) {
       th = t;
     }
   }
-  var pick = function pick(bright) {
-    var mask = new Uint8Array(w * h);
-    for (var _i2 = 0; _i2 < w * h; _i2++) mask[_i2] = lum[_i2] > th === bright ? 1 : 0;
+  var pickM = function pickM(mask, strict) {
     var seen = new Uint8Array(w * h);
     var top = null;
     for (var s0 = 0; s0 < w * h; s0++) {
@@ -1501,10 +1498,9 @@ function detectReceipt(img) {
       bh = top.y1 - top.y0 + 1,
       fill = top.n / (bw * bh),
       area = bw * bh / (w * h);
-    // must be a solid, centred-ish shape of sensible size
     var cxm = (top.x0 + top.x1) / 2 / w,
       cym = (top.y0 + top.y1) / 2 / h;
-    if (fill < 0.55 || area < 0.12 || area > 0.9 || Math.abs(cxm - 0.5) > 0.25 || Math.abs(cym - 0.5) > 0.3) return null;
+    if (fill < 0.55 || area < 0.08 || area > 0.9 || Math.abs(cxm - 0.5) > 0.25 || Math.abs(cym - 0.5) > 0.3) return null;
     return {
       x: top.x0 / w,
       y: top.y0 / h,
@@ -1513,9 +1509,70 @@ function detectReceipt(img) {
       score: top.n
     };
   };
+  var pick = function pick(bright) {
+    var mask = new Uint8Array(w * h);
+    for (var _i2 = 0; _i2 < w * h; _i2++) mask[_i2] = lum[_i2] > th === bright ? 1 : 0;
+    return pickM(mask);
+  };
+  var chr = new Float32Array(w * h),
+    ch = new Array(256).fill(0);
+  for (var _i3 = 0; _i3 < w * h; _i3++) {
+    var R = px[_i3 * 4],
+      G = px[_i3 * 4 + 1],
+      B = px[_i3 * 4 + 2],
+      mx = Math.max(R, G, B),
+      mn = Math.min(R, G, B),
+      _v = mx ? (mx - mn) / mx * 255 : 0;
+    chr[_i3] = _v;
+    ch[Math.min(255, _v | 0)]++;
+  }
+  var csum = 0;
+  for (var _i4 = 0; _i4 < 256; _i4++) csum += _i4 * ch[_i4];
+  var cwB = 0,
+    csB = 0,
+    cbest = 0,
+    cth = 40;
+  for (var _t = 0; _t < 256; _t++) {
+    cwB += ch[_t];
+    if (!cwB) continue;
+    var cwF = tot - cwB;
+    if (!cwF) break;
+    csB += _t * ch[_t];
+    var _mB = csB / cwB,
+      _mF = (csum - csB) / cwF,
+      _v2 = cwB * cwF * (_mB - _mF) * (_mB - _mF);
+    if (_v2 > cbest) {
+      cbest = _v2;
+      cth = _t;
+    }
+  }
+  var rc = null;
+  if (cbest > 0 && cth > 8) {
+    var m0 = new Uint8Array(w * h);
+    for (var _i5 = 0; _i5 < w * h; _i5++) m0[_i5] = chr[_i5] <= cth ? 1 : 0;
+    var morph = function morph(m, r, grow) {
+      var o = new Uint8Array(w * h);
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+        var _v3 = grow ? 0 : 1;
+        for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+          var xx = x + dx,
+            yy = y + dy,
+            s = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : m[yy * w + xx];
+          if (grow ? s : !s) {
+            _v3 = grow ? 1 : 0;
+          }
+        }
+        o[y * w + x] = _v3;
+      }
+      return o;
+    };
+    var closed = morph(morph(m0, 1, true), 1, false);
+    var opened = morph(morph(closed, 2, false), 2, true);
+    rc = pickM(opened);
+  }
   var a = pick(true),
     b = pick(false);
-  var r = a && b ? a.score >= b.score ? a : b : a || b;
+  var r = rc || (a && b ? a.score >= b.score ? a : b : a || b);
   return r;
 }
 function renderImg(img, box, max, q) {
@@ -8972,6 +9029,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -9369,12 +9438,37 @@ function Expenses(_ref) {
       return t + (parseFloat(p.amount) || 0);
     }, 0) > 0.005 ? " · Unpaid bill" : " · Bill paid" : ""))), React.createElement("div", {
       style: {
-        fontWeight: 700,
-        color: T.text,
-        fontVariantNumeric: "tabular-nums",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
         flexShrink: 0
       }
-    }, money(e.amount)));
+    }, React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: T.text,
+        fontVariantNumeric: "tabular-nums"
+      }
+    }, money(e.amount)), !ro && React.createElement("button", {
+      type: "button",
+      "data-rowdel": true,
+      "aria-label": "Delete expense",
+      onClick: function onClick(ev) {
+        ev.stopPropagation();
+        setDel(e);
+      },
+      style: {
+        background: "none",
+        border: "none",
+        color: T.faint,
+        cursor: "pointer",
+        padding: 8,
+        display: "flex"
+      }
+    }, React.createElement(Ico, {
+      n: "trash",
+      size: 16
+    }))));
   })), edit && React.createElement(ExpenseEditor, {
     vendors: vendorList,
     settings: data.settings,
@@ -9402,7 +9496,9 @@ function Expenses(_ref) {
     onSave: function onSave(x) {
       var isNew = x.isNew,
         r = _objectWithoutProperties(x, _excluded);
-      save("expenses", isNew ? [].concat(_toConsumableArray(data.expenses), [r]) : data.expenses.map(function (y) {
+      save("expenses", isNew && !data.expenses.some(function (y) {
+        return y.id === r.id;
+      }) ? [].concat(_toConsumableArray(data.expenses), [r]) : data.expenses.map(function (y) {
         return y.id === r.id ? r : y;
       }));
       setEdit(null);
