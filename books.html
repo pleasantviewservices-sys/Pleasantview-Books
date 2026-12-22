@@ -8960,6 +8960,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -9039,6 +9051,22 @@ function Expenses(_ref) {
     return s + (parseFloat(e.hst) || 0);
   }, 0));
   var groups = expDupes(data.expenses, data.settings.dupOk || []);
+  var vendorList = function () {
+    var cnt = {},
+      nm = {};
+    data.expenses.forEach(function (e) {
+      var v = String(e.vendor || "").trim();
+      if (!v) return;
+      var k = v.toLowerCase();
+      cnt[k] = (cnt[k] || 0) + 1;
+      if (!nm[k]) nm[k] = v;
+    });
+    return Object.keys(cnt).sort(function (a, b) {
+      return cnt[b] - cnt[a] || a.localeCompare(b);
+    }).map(function (k) {
+      return nm[k];
+    });
+  }();
   var doKeep = function doKeep() {
     var g = keep.g;
     var inG = data.expenses.filter(function (x) {
@@ -9348,6 +9376,7 @@ function Expenses(_ref) {
       }
     }, money(e.amount)));
   })), edit && React.createElement(ExpenseEditor, {
+    vendors: vendorList,
     settings: data.settings,
     onAddSub: function onAddSub(m, v) {
       var c = Object.assign({}, data.settings.customSubs || {});
@@ -9468,6 +9497,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -9478,7 +9517,8 @@ function ExpenseEditor(_ref) {
     accts = _ref.accts,
     settings = _ref.settings,
     onSubs = _ref.onSubs,
-    onAddSub = _ref.onAddSub;
+    onAddSub = _ref.onAddSub,
+    vendors = _ref.vendors;
   var _useState = useState(e),
     _useState2 = _slicedToArray(_useState, 2),
     f = _useState2[0],
@@ -9658,12 +9698,21 @@ function ExpenseEditor(_ref) {
     }, "Save"))
   }, React.createElement(TextIn, {
     label: "Vendor",
+    list: "bk-vendors",
+    autoComplete: "off",
     value: f.vendor,
     onChange: function onChange(ev) {
       return set("vendor", ev.target.value);
     },
     placeholder: "e.g. Canadian Tire"
-  }), function () {
+  }), React.createElement("datalist", {
+    id: "bk-vendors"
+  }, (vendors || []).map(function (v) {
+    return React.createElement("option", {
+      key: v,
+      value: v
+    });
+  })), function () {
     var mv = f.main || expMain(f),
       so = [{
         v: "",
