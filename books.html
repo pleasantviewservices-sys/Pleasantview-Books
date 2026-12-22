@@ -1848,7 +1848,8 @@ var custLegal = function custLegal(c) {
 };
 var custOption = function custOption(c) {
   var a = custLabel(c),
-    b = custSub(c);
+    b0 = custSub(c),
+    b = b0 && a.indexOf(b0) < 0 ? b0 : "";
   return a + (b ? " \u2014 ".concat(b) : "") + (c.useBilling && c.billingName ? " (".concat(c.billingName, ")") : "");
 };
 // "Billed To" lines on invoices, emails and PDFs. A numbered / legal company, when set, is the billing entity.
@@ -4572,11 +4573,17 @@ function loadVisitRows(cu, all) {
         b = ak(addr);
       return !!a && !!b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0 || a.slice(0, 10) === b.slice(0, 10));
     };
-    var mine2 = !twins.length || !cu ? mine : cu.address ? mine.filter(function (c) {
-      return sameAs(c, cu.address);
+    var anySite = twins.concat(cu ? [cu] : []).some(function (x) {
+      return x.siteAddress;
+    });
+    var pa = function pa(x) {
+      return anySite ? x.siteAddress : x.address;
+    };
+    var mine2 = !twins.length || !cu ? mine : pa(cu) ? mine.filter(function (c) {
+      return sameAs(c, pa(cu));
     }) : mine.filter(function (c) {
       return !twins.some(function (t) {
-        return sameAs(c, t.address);
+        return sameAs(c, pa(t));
       });
     });
     var ids = new Set(mine2.map(function (c) {
@@ -5169,6 +5176,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function InvoiceEditor(_ref) {
   var data = _ref.data,
     invoice = _ref.invoice,
@@ -5349,6 +5366,11 @@ function InvoiceEditor(_ref) {
       l: "Select…"
     }].concat(_toConsumableArray(data.customers.filter(function (x) {
       return !x.archived || x.id === f.customerId;
+    }).sort(function (a, b) {
+      return custOption(a).localeCompare(custOption(b), undefined, {
+        sensitivity: "base",
+        numeric: true
+      });
     }).map(function (x) {
       return {
         v: x.id,
@@ -6681,6 +6703,29 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function Customers(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -7038,10 +7083,11 @@ function Customers(_ref) {
           site: dest.site || "",
           email: edit.email || "",
           phone: edit.phone || "",
-          address: dest.address || "",
+          address: edit.address || "",
+          siteAddress: dest.address || "",
           useBilling: !!edit.useBilling,
           billingName: edit.billingName || "",
-          billingAddress: ""
+          billingAddress: edit.billingAddress || ""
         };
         tid = nc.id;
         save("customers", data.customers.concat([nc]));
@@ -7298,7 +7344,12 @@ function MoveInvoices(_ref) {
     options: [{
       v: "new",
       l: "＋ A new client (same business, different property)"
-    }].concat(others.map(function (o) {
+    }].concat(others.slice().sort(function (a, b) {
+      return custOption(a).localeCompare(custOption(b), undefined, {
+        sensitivity: "base",
+        numeric: true
+      });
+    }).map(function (o) {
       return {
         v: String(o.id),
         l: custOption(o)
@@ -7313,7 +7364,7 @@ function MoveInvoices(_ref) {
     },
     placeholder: "e.g. 770 Lawrence"
   }), React.createElement(Field, {
-    label: "Address of this property"
+    label: "Address of this property (for matching crew visits)"
   }, React.createElement("textarea", {
     "data-moveaddr": true,
     rows: 2,
@@ -7409,6 +7460,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function CustomerEditor(_ref) {
   var c = _ref.c,
     invoices = _ref.invoices,
@@ -7480,7 +7541,21 @@ function CustomerEditor(_ref) {
     onChange: function onChange(e) {
       return set("site", e.target.value);
     }
-  }), React.createElement(TextIn, {
+  }), !!f.site && React.createElement(Field, {
+    label: "Property address (optional)",
+    hint: "Only used to match this property's crew visits. Invoices still bill to the address below."
+  }, React.createElement("textarea", {
+    "data-siteaddr": true,
+    rows: 2,
+    value: f.siteAddress || "",
+    onChange: function onChange(e) {
+      return set("siteAddress", e.target.value);
+    },
+    placeholder: "e.g. 770 Lawrence Ave W",
+    style: Object.assign({}, inputStyle, {
+      resize: "vertical"
+    })
+  })), React.createElement(TextIn, {
     label: "Email",
     type: "email",
     value: f.email || "",
@@ -17249,6 +17324,23 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function RecurringEditor(_ref) {
   var data = _ref.data,
     seed = _ref.seed,
@@ -17348,6 +17440,11 @@ function RecurringEditor(_ref) {
       l: "Select…"
     }].concat(_toConsumableArray(data.customers.filter(function (x) {
       return !x.archived || x.id === f.customerId;
+    }).sort(function (a, b) {
+      return custOption(a).localeCompare(custOption(b), undefined, {
+        sensitivity: "base",
+        numeric: true
+      });
     }).map(function (x) {
       return {
         v: x.id,
