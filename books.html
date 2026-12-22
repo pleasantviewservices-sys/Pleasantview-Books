@@ -6817,6 +6817,59 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function addrSplit(a) {
+  var s = String(a || "").trim();
+  if (!s) return ["", ""];
+  var nl = s.split(/\s*\n\s*/).filter(Boolean);
+  if (nl.length > 1) return [nl[0], nl.slice(1).join(", ")];
+  var parts = s.split(/\s*,\s*/);
+  var SUF = /^(rd|road|st|street|ave|avenue|av|blvd|boulevard|dr|drive|pl|place|cres|crescent|way|ln|lane|ct|court|cir|circle|pkwy|parkway|hwy|highway|terr|terrace|trl|trail|sq|square|gate|gdns|gardens|line|row|path|mews|park)\.?$/i;
+  var DIR = /^(n|s|e|w|ne|nw|se|sw|north|south|east|west)\.?$/i;
+  var w = s.split(/\s+/);
+  var last = -1;
+  for (var i = 1; i < w.length; i++) {
+    if (SUF.test(w[i].replace(/,$/, ""))) {
+      last = i;
+      if (/,$/.test(w[i])) break;
+    } else if (last >= 0 && i === last + 1) {
+      break;
+    }
+  }
+  if (last >= 0) {
+    var e = last;
+    var nx = (w[e + 1] || "").replace(/,$/, ""),
+      after = (w[e + 2] || "").toLowerCase();
+    if (DIR.test(nx) && !(/^(north|south|east|west)$/i.test(nx) && after === "york")) e++;
+    var street = w.slice(0, e + 1).join(" ").replace(/,$/, ""),
+      rest = w.slice(e + 1).join(" ").replace(/^,\s*/, "");
+    return [street, rest];
+  }
+  if (parts.length > 1 && /\d/.test(parts[0])) return [parts[0], parts.slice(1).join(", ")];
+  return [s, ""];
+}
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function Customers(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -7091,18 +7144,25 @@ function Customers(_ref) {
         color: T.dim,
         marginTop: 1
       }
-    }, custSub(c)), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.dim,
-        marginTop: 2,
-        lineHeight: 1.4,
-        display: "-webkit-box",
-        WebkitLineClamp: 2,
-        WebkitBoxOrient: "vertical",
-        overflow: "hidden"
-      }
-    }, c.address || c.email || c.phone), c.useBilling && c.billingName && React.createElement("div", {
+    }, custSub(c)), function () {
+      var ad = addrSplit(c.address);
+      if (!ad[0]) return c.email || c.phone ? React.createElement("div", {
+        style: {
+          fontSize: 12,
+          color: T.dim,
+          marginTop: 2
+        }
+      }, c.email || c.phone) : null;
+      return React.createElement("div", {
+        "data-addr": true,
+        style: {
+          fontSize: 12,
+          color: T.dim,
+          marginTop: 2,
+          lineHeight: 1.45
+        }
+      }, React.createElement("div", null, ad[0]), ad[1] && React.createElement("div", null, ad[1]));
+    }(), c.useBilling && c.billingName && React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.faint,
