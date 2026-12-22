@@ -10679,6 +10679,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -10708,13 +10718,13 @@ function ExpenseEditor(_ref) {
   var rateFor = function rateFor(cat) {
     return NO_HST_CATS.includes(cat) ? 0 : defaultRate;
   };
-  var DINE = "Restaurants/Dining";
-  var isDine = f.sub === DINE;
+  var MEALS = "Meals & Entertainment";
+  var isDine = (f.main || expMain(f)) === MEALS;
   var autoHst = function autoHst(amt, cat, tip) {
     return amt ? String(r2(Math.max(0, (parseFloat(amt) || 0) - (parseFloat(tip) || 0)) * rateFor(cat) / (100 + rateFor(cat)))) : "";
   };
   var tipFor = function tipFor(p) {
-    return p.sub === DINE ? p.tip : "";
+    return (p.main || expMain(p)) === MEALS ? p.tip : "";
   };
   var _useState5 = useState(function () {
       var h = parseFloat(e.hst) || 0;
@@ -10774,7 +10784,7 @@ function ExpenseEditor(_ref) {
         main: m,
         sub: sb,
         category: cat,
-        hst: hstTouched ? p.hst : autoHst(p.amount, cat, sb === DINE ? p.tip : "")
+        hst: hstTouched ? p.hst : autoHst(p.amount, cat, m === MEALS ? p.tip : "")
       });
     });
   };
