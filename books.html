@@ -7131,6 +7131,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function CustomerEditor(_ref) {
   var c = _ref.c,
     invoices = _ref.invoices,
@@ -7167,10 +7177,10 @@ function CustomerEditor(_ref) {
       }
     }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
-      disabled: !f.name.trim(),
+      disabled: !(String(f.name || "").trim() || String(f.business || "").trim()),
       style: {
         flex: 2,
-        opacity: f.name.trim() ? 1 : 0.45
+        opacity: String(f.name || "").trim() || String(f.business || "").trim() ? 1 : 0.45
       },
       onClick: function onClick() {
         return onSave(f);
@@ -7178,7 +7188,8 @@ function CustomerEditor(_ref) {
     }, "Save"))
   }, React.createElement(TextIn, {
     label: "Contact name",
-    value: f.name,
+    hint: "Optional if you fill in the business.",
+    value: f.name || "",
     onChange: function onChange(e) {
       return set("name", e.target.value);
     }
