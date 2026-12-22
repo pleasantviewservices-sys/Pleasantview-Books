@@ -1838,7 +1838,7 @@ var LOGO_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT8AAAFoCAYAAAAhLf
 // nameDisplay setting: "contact" shows the contact person, "business" shows the business / property name. Set from Settings in App.
 var NAME_MODE = "contact";
 var custLabel = function custLabel(c) {
-  return !c ? "" : (NAME_MODE === "business" ? c.business || c.name : c.name || c.business) || "";
+  return !c ? "" : ((NAME_MODE === "business" ? c.business || c.name : c.name || c.business) || "") + (c.site ? " – " + c.site : "");
 };
 var custSub = function custSub(c) {
   return !c ? "" : NAME_MODE === "business" ? c.business ? c.name : "" : c.business || "";
@@ -3482,6 +3482,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function Dashboard(_ref) {
   var data = _ref.data,
     go = _ref.go,
@@ -3586,7 +3596,7 @@ function Dashboard(_ref) {
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var Stat = function Stat(_ref2) {
     var label = _ref2.label,
@@ -3696,7 +3706,7 @@ function Dashboard(_ref) {
     label: "Received ".concat(fyLabel()),
     value: money(received),
     color: T.green,
-    sub: "By customer",
+    sub: "By client",
     onClick: function onClick() {
       return setBd("received");
     }
@@ -4101,7 +4111,7 @@ function Dashboard(_ref) {
       var _g = invGroups(open);
       return React.createElement(Breakdown, {
         title: "Outstanding",
-        sub: "Unpaid balance by customer",
+        sub: "Unpaid balance by client",
         groups: _g,
         total: outstanding,
         color: T.amber,
@@ -4115,7 +4125,7 @@ function Dashboard(_ref) {
       var _g2 = invGroups(overdueRows);
       return React.createElement(Breakdown, {
         title: "Overdue",
-        sub: "Past due, by customer",
+        sub: "Past due, by client",
         groups: _g2,
         total: overdue,
         color: T.red,
@@ -4154,7 +4164,7 @@ function Dashboard(_ref) {
       });
       return React.createElement(Breakdown, {
         title: "Received ".concat(fyLabel()),
-        sub: "Payments by customer, ".concat(fmtDate(ytd[0]), " to today"),
+        sub: "Payments by client, ".concat(fmtDate(ytd[0]), " to today"),
         groups: _g3,
         total: received,
         color: T.green,
@@ -4220,6 +4230,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function InvoiceList(_ref) {
   var data = _ref.data,
     openInvoice = _ref.openInvoice,
@@ -4243,7 +4263,7 @@ function InvoiceList(_ref) {
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var archC = archSet(data),
     isArch = function isArch(i) {
@@ -4288,7 +4308,7 @@ function InvoiceList(_ref) {
     onChange: function onChange(e) {
       return setQ(e.target.value);
     },
-    placeholder: "Search customer or invoice #",
+    placeholder: "Search client or invoice #",
     style: _objectSpread(_objectSpread({}, inputStyle), {}, {
       marginBottom: 12
     })
@@ -4521,7 +4541,7 @@ var VIS_PER_CHIPS = [{
   v: "all",
   l: "All"
 }];
-function loadVisitRows(cu) {
+function loadVisitRows(cu, all) {
   return Promise.all([loadShared("pps-winter"), loadShared("pps-summer"), loadShared(K.crewClients)]).then(function (_ref) {
     var _ref2 = _slicedToArray(_ref, 3),
       w = _ref2[0],
@@ -4537,11 +4557,33 @@ function loadVisitRows(cu) {
         });
       });
     });
-    var ids = new Set(mine.map(function (c) {
+    var twins = (all || []).filter(function (x) {
+      return cu && x.id !== cu.id && [x.business, x.name].some(function (a) {
+        return nk(a) && [cu.business, cu.name].some(function (b) {
+          return nk(b) === nk(a);
+        });
+      });
+    });
+    var ak = function ak(s) {
+      return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    };
+    var sameAs = function sameAs(c, addr) {
+      var a = ak(c.address),
+        b = ak(addr);
+      return !!a && !!b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0 || a.slice(0, 10) === b.slice(0, 10));
+    };
+    var mine2 = !twins.length || !cu ? mine : cu.address ? mine.filter(function (c) {
+      return sameAs(c, cu.address);
+    }) : mine.filter(function (c) {
+      return !twins.some(function (t) {
+        return sameAs(c, t.address);
+      });
+    });
+    var ids = new Set(mine2.map(function (c) {
       return c.id;
     }));
     var byId = {};
-    mine.forEach(function (c) {
+    mine2.forEach(function (c) {
       byId[c.id] = c;
     });
     var rows = [];
@@ -4572,10 +4614,30 @@ function loadVisitRows(cu) {
     });
     return {
       rows: rows,
-      matched: mine.length
+      matched: mine2.length
     };
   });
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -4629,7 +4691,7 @@ function VisitPicker(_ref) {
     setDTo = _useState14[1];
   useEffect(function () {
     var off = false;
-    loadVisitRows(cu).then(function (res) {
+    loadVisitRows(cu, data.customers).then(function (res) {
       if (off) return;
       setVis(res);
       var last = data.invoices.filter(function (i) {
@@ -4728,7 +4790,7 @@ function VisitPicker(_ref) {
     style: {
       color: T.dim
     }
-  }, "Choose a customer first.") : !vis ? React.createElement("div", {
+  }, "Choose a client first.") : !vis ? React.createElement("div", {
     style: {
       color: T.dim
     }
@@ -4786,7 +4848,7 @@ function VisitPicker(_ref) {
       return setRate(e.target.value);
     },
     placeholder: "Fill in later",
-    hint: rate ? "Taken from this customer's last invoice. Change it if needed." : undefined
+    hint: rate ? "Taken from this client's last invoice. Change it if needed." : undefined
   }), vis.err && React.createElement("div", {
     style: {
       color: T.red,
@@ -4799,7 +4861,7 @@ function VisitPicker(_ref) {
       fontSize: 13,
       lineHeight: 1.5
     }
-  }, "No crew-app client matches this customer's name. Make the business name here match the one in the crew app."), vis.matched > 0 && !list.length && React.createElement("div", {
+  }, "No crew-app client matches this client's name. Make the business name here match the one in the crew app."), vis.matched > 0 && !list.length && React.createElement("div", {
     style: {
       color: T.dim,
       fontSize: 13
@@ -4911,7 +4973,7 @@ function VisitDays(_ref) {
     setVis(null);
     if (!cu) return;
     var off = false;
-    loadVisitRows(cu).then(function (r) {
+    loadVisitRows(cu, data.customers).then(function (r) {
       if (!off) setVis(r);
     }).catch(function () {
       if (!off) setVis({
@@ -4979,7 +5041,7 @@ function VisitDays(_ref) {
       }
     }, "Close")
   }, React.createElement(Select, {
-    label: "Customer",
+    label: "Client",
     value: cid,
     onChange: function onChange(e) {
       return setCid(Number(e.target.value) || e.target.value);
@@ -5022,7 +5084,7 @@ function VisitDays(_ref) {
     style: {
       color: T.dim
     }
-  }, "No customers yet.") : !vis ? React.createElement("div", {
+  }, "No clients yet.") : !vis ? React.createElement("div", {
     style: {
       color: T.dim
     }
@@ -5037,7 +5099,7 @@ function VisitDays(_ref) {
       fontSize: 13,
       lineHeight: 1.5
     }
-  }, "No crew-app client matches this customer's name. Make the business name here match the one in the crew app."), vis.matched > 0 && React.createElement("div", {
+  }, "No crew-app client matches this client's name. Make the business name here match the one in the crew app."), vis.matched > 0 && React.createElement("div", {
     "data-daysummary": true,
     style: {
       display: "flex",
@@ -5097,6 +5159,16 @@ function VisitDays(_ref) {
     }, r.addr, r.addr ? " · " : "", r.tasks.join(", ")));
   }))));
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function InvoiceEditor(_ref) {
   var data = _ref.data,
     invoice = _ref.invoice,
@@ -5260,14 +5332,14 @@ function InvoiceEditor(_ref) {
       fontSize: 13,
       marginBottom: 14
     }
-  }, "Add a customer first in the Customers tab."), React.createElement("div", {
+  }, "Add a client first in the Clients tab."), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr)",
       gap: 10
     }
   }, React.createElement(Select, {
-    label: "Customer",
+    label: "Client",
     value: f.customerId,
     onChange: function onChange(e) {
       return set("customerId", Number(e.target.value) || e.target.value);
@@ -5539,7 +5611,7 @@ function InvoiceEditor(_ref) {
     },
     placeholder: "e.g. Sept 1 - Sept 30"
   }), React.createElement(TextIn, {
-    label: "Notes to customer",
+    label: "Notes to client",
     value: f.notes,
     onChange: function onChange(e) {
       return set("notes", e.target.value);
@@ -5734,50 +5806,64 @@ function PaymentSheet(_ref28) {
     placeholder: "Optional (e.g. e-transfer reference)"
   }));
 }
-function EmailSheet(_ref29) {
-  var inv = _ref29.inv,
-    cust = _ref29.cust,
-    s = _ref29.s,
-    c = _ref29.c,
-    kind = _ref29.kind,
-    onClose = _ref29.onClose,
-    onSent = _ref29.onSent;
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+function EmailSheet(_ref) {
+  var inv = _ref.inv,
+    cust = _ref.cust,
+    s = _ref.s,
+    c = _ref.c,
+    kind = _ref.kind,
+    onClose = _ref.onClose,
+    onSent = _ref.onSent;
   var first = (cust.name || "").split(" ")[0] || "there";
   var isRem = kind === "reminder";
-  var _useState37 = useState(cust.email || ""),
-    _useState38 = _slicedToArray(_useState37, 2),
-    to = _useState38[0],
-    setTo = _useState38[1];
-  var _useState39 = useState(s.emailCopyToMe !== false),
-    _useState40 = _slicedToArray(_useState39, 2),
-    copy = _useState40[0],
-    setCopy = _useState40[1];
-  var _useState41 = useState(isRem ? "Reminder: invoice ".concat(inv.number, " from ").concat(s.businessName) : "Invoice ".concat(inv.number, " from ").concat(s.businessName)),
-    _useState42 = _slicedToArray(_useState41, 2),
-    subj = _useState42[0],
-    setSubj = _useState42[1];
-  var _useState43 = useState(isRem ? "Hi ".concat(first, ",\n\nThis is a friendly reminder that invoice ").concat(inv.number, " for ").concat(money(c.balance), " was due on ").concat(fmtDate(inv.dueDate), ". If you've already paid, thank you and please disregard this note.\n\nThank you,\n").concat(s.businessName) : "Hi ".concat(first, ",\n\nPlease find invoice ").concat(inv.number, " below for ").concat(money(c.total), ", due ").concat(fmtDate(inv.dueDate), ".\n\nThank you,\n").concat(s.businessName)),
-    _useState44 = _slicedToArray(_useState43, 2),
-    msg = _useState44[0],
-    setMsg = _useState44[1];
-  var _useState45 = useState(true),
-    _useState46 = _slicedToArray(_useState45, 2),
-    attach = _useState46[0],
-    setAttach = _useState46[1];
-  var _useState47 = useState(false),
-    _useState48 = _slicedToArray(_useState47, 2),
-    busy = _useState48[0],
-    setBusy = _useState48[1];
-  var _useState49 = useState(null),
-    _useState50 = _slicedToArray(_useState49, 2),
-    err = _useState50[0],
-    setErr = _useState50[1];
+  var _useState = useState(cust.email || ""),
+    _useState2 = _slicedToArray(_useState, 2),
+    to = _useState2[0],
+    setTo = _useState2[1];
+  var _useState3 = useState(s.emailCopyToMe !== false),
+    _useState4 = _slicedToArray(_useState3, 2),
+    copy = _useState4[0],
+    setCopy = _useState4[1];
+  var _useState5 = useState(isRem ? "Reminder: invoice ".concat(inv.number, " from ").concat(s.businessName) : "Invoice ".concat(inv.number, " from ").concat(s.businessName)),
+    _useState6 = _slicedToArray(_useState5, 2),
+    subj = _useState6[0],
+    setSubj = _useState6[1];
+  var _useState7 = useState(isRem ? "Hi ".concat(first, ",\n\nThis is a friendly reminder that invoice ").concat(inv.number, " for ").concat(money(c.balance), " was due on ").concat(fmtDate(inv.dueDate), ". If you've already paid, thank you and please disregard this note.\n\nThank you,\n").concat(s.businessName) : "Hi ".concat(first, ",\n\nPlease find invoice ").concat(inv.number, " below for ").concat(money(c.total), ", due ").concat(fmtDate(inv.dueDate), ".\n\nThank you,\n").concat(s.businessName)),
+    _useState8 = _slicedToArray(_useState7, 2),
+    msg = _useState8[0],
+    setMsg = _useState8[1];
+  var _useState9 = useState(true),
+    _useState0 = _slicedToArray(_useState9, 2),
+    attach = _useState0[0],
+    setAttach = _useState0[1];
+  var _useState1 = useState(false),
+    _useState10 = _slicedToArray(_useState1, 2),
+    busy = _useState10[0],
+    setBusy = _useState10[1];
+  var _useState11 = useState(null),
+    _useState12 = _slicedToArray(_useState11, 2),
+    err = _useState12[0],
+    setErr = _useState12[1];
   var valid = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to.trim());
-  var send = /*#__PURE__*/function () {
-    var _send = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
+  var send = function () {
+    var _send = _asyncToGenerator(_regenerator().m(function _callee() {
       var html, r;
-      return _regenerator().w(function (_context5) {
-        while (1) switch (_context5.n) {
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.n) {
           case 0:
             setBusy(true);
             setErr(null);
@@ -5788,7 +5874,7 @@ function EmailSheet(_ref29) {
               c: c,
               intro: msg
             });
-            _context5.n = 1;
+            _context.n = 1;
             return sendEmail({
               to: to.trim(),
               cc: copy && s.email ? s.email : "",
@@ -5807,13 +5893,13 @@ function EmailSheet(_ref29) {
               pdfName: "Invoice-".concat(inv.number, ".pdf")
             });
           case 1:
-            r = _context5.v;
+            r = _context.v;
             setBusy(false);
             if (r.ok) onSent(to.trim(), kind);else setErr(r);
           case 2:
-            return _context5.a(2);
+            return _context.a(2);
         }
-      }, _callee5);
+      }, _callee);
     }));
     function send() {
       return _send.apply(this, arguments);
@@ -5824,15 +5910,15 @@ function EmailSheet(_ref29) {
     window.location.href = "mailto:".concat(to, "?subject=").concat(encodeURIComponent(subj), "&body=").concat(encodeURIComponent(msg));
     onSent(to.trim(), kind, true);
   };
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: isRem ? "Send reminder" : "Email invoice",
     onClose: onClose,
-    footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
       style: {
         flex: 1
       }
-    }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
       disabled: !valid || busy,
       style: {
@@ -5840,28 +5926,28 @@ function EmailSheet(_ref29) {
         opacity: valid && !busy ? 1 : 0.45
       },
       onClick: send
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "mail",
       size: 16
     }), " ", busy ? "Sending…" : "Send"))
-  }, /*#__PURE__*/React.createElement(TextIn, {
+  }, React.createElement(TextIn, {
     label: "To",
     type: "email",
     value: to,
     onChange: function onChange(e) {
       return setTo(e.target.value);
     },
-    placeholder: "customer@email.com",
-    hint: !cust.email ? "No email saved for this customer. Add one in Customers to prefill it." : undefined
-  }), /*#__PURE__*/React.createElement(TextIn, {
+    placeholder: "client@email.com",
+    hint: !cust.email ? "No email saved for this client. Add one in Clients to prefill it." : undefined
+  }), React.createElement(TextIn, {
     label: "Subject",
     value: subj,
     onChange: function onChange(e) {
       return setSubj(e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(Field, {
+  }), React.createElement(Field, {
     label: "Message"
-  }, /*#__PURE__*/React.createElement("textarea", {
+  }, React.createElement("textarea", {
     rows: 7,
     value: msg,
     onChange: function onChange(e) {
@@ -5870,7 +5956,7 @@ function EmailSheet(_ref29) {
     style: _objectSpread(_objectSpread({}, inputStyle), {}, {
       resize: "vertical"
     })
-  })), /*#__PURE__*/React.createElement("label", {
+  })), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -5879,14 +5965,14 @@ function EmailSheet(_ref29) {
       fontSize: 14,
       marginBottom: 12
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: copy,
     onChange: function onChange(e) {
       return setCopy(e.target.checked);
     },
     disabled: !s.email
-  }), " Send me a copy", s.email ? " (".concat(s.email, ")") : " (add your email in Settings)"), /*#__PURE__*/React.createElement("label", {
+  }), " Send me a copy", s.email ? " (".concat(s.email, ")") : " (add your email in Settings)"), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -5895,19 +5981,19 @@ function EmailSheet(_ref29) {
       fontSize: 14,
       marginBottom: 12
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: attach,
     onChange: function onChange(e) {
       return setAttach(e.target.checked);
     }
-  }), " Attach invoice as a PDF (Invoice-", inv.number, ".pdf)"), /*#__PURE__*/React.createElement("div", {
+  }), " Attach invoice as a PDF (Invoice-", inv.number, ".pdf)"), React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       lineHeight: 1.5
     }
-  }, "The customer receives the invoice laid out in the email itself, with your logo and payment instructions. Replies go to ", s.email || "your business email", "."), err && /*#__PURE__*/React.createElement("div", {
+  }, "The client receives the invoice laid out in the email itself, with your logo and payment instructions. Replies go to ", s.email || "your business email", "."), err && React.createElement("div", {
     style: {
       background: "rgba(239,68,68,0.1)",
       border: "1px solid rgba(239,68,68,0.3)",
@@ -5918,11 +6004,11 @@ function EmailSheet(_ref29) {
       marginTop: 12,
       lineHeight: 1.5
     }
-  }, err.error, err.notSetUp && /*#__PURE__*/React.createElement("div", {
+  }, err.error, err.notSetUp && React.createElement("div", {
     style: {
       marginTop: 8
     }
-  }, /*#__PURE__*/React.createElement(Btn, {
+  }, React.createElement(Btn, {
     onClick: mailto,
     style: {
       width: "100%"
@@ -6549,35 +6635,58 @@ function NameToggle(_ref31) {
     }
   }, "SHOW"), chip("contact", "Contact"), chip("business", "Business"));
 }
-function Customers(_ref32) {
-  var data = _ref32.data,
-    save = _ref32.save,
-    _openInvoice = _ref32.openInvoice,
-    onMode = _ref32.onMode;
-  var _useState59 = useState("active"),
-    _useState60 = _slicedToArray(_useState59, 2),
-    view = _useState60[0],
-    setView = _useState60[1];
-  var _useState61 = useState(null),
-    _useState62 = _slicedToArray(_useState61, 2),
-    arc = _useState62[0],
-    setArc = _useState62[1];
-  var _useState63 = useState(""),
-    _useState64 = _slicedToArray(_useState63, 2),
-    q = _useState64[0],
-    setQ = _useState64[1];
-  var _useState65 = useState(null),
-    _useState66 = _slicedToArray(_useState65, 2),
-    edit = _useState66[0],
-    setEdit = _useState66[1];
-  var _useState67 = useState(null),
-    _useState68 = _slicedToArray(_useState67, 2),
-    imp = _useState68[0],
-    setImp = _useState68[1];
-  var _useState69 = useState(null),
-    _useState70 = _slicedToArray(_useState69, 2),
-    del = _useState70[0],
-    setDel = _useState70[1];
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function Customers(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    _openInvoice = _ref.openInvoice,
+    onMode = _ref.onMode;
+  var _useState = useState("active"),
+    _useState2 = _slicedToArray(_useState, 2),
+    view = _useState2[0],
+    setView = _useState2[1];
+  var _useState3 = useState(null),
+    _useState4 = _slicedToArray(_useState3, 2),
+    arc = _useState4[0],
+    setArc = _useState4[1];
+  var _useState5 = useState(""),
+    _useState6 = _slicedToArray(_useState5, 2),
+    q = _useState6[0],
+    setQ = _useState6[1];
+  var _useState7 = useState(null),
+    _useState8 = _slicedToArray(_useState7, 2),
+    edit = _useState8[0],
+    setEdit = _useState8[1];
+  var _useState9 = useState(null),
+    _useState0 = _slicedToArray(_useState9, 2),
+    imp = _useState0[0],
+    setImp = _useState0[1];
+  var _useState1 = useState(null),
+    _useState10 = _slicedToArray(_useState1, 2),
+    del = _useState10[0],
+    setDel = _useState10[1];
   var bal = function bal(id) {
     return r2(data.invoices.filter(function (i) {
       return i.customerId === id && statusOf(i) !== "Draft";
@@ -6595,16 +6704,16 @@ function Customers(_ref32) {
       sensitivity: "base"
     });
   });
-  var openImport = /*#__PURE__*/function () {
-    var _openImport = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
+  var openImport = function () {
+    var _openImport = _asyncToGenerator(_regenerator().m(function _callee() {
       var _yield$Promise$all, _yield$Promise$all2, a, b, have, rows;
-      return _regenerator().w(function (_context6) {
-        while (1) switch (_context6.n) {
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.n) {
           case 0:
-            _context6.n = 1;
+            _context.n = 1;
             return Promise.all([loadShared(K.crewClients), loadShared(K.hscClients)]);
           case 1:
-            _yield$Promise$all = _context6.v;
+            _yield$Promise$all = _context.v;
             _yield$Promise$all2 = _slicedToArray(_yield$Promise$all, 2);
             a = _yield$Promise$all2[0];
             b = _yield$Promise$all2[1];
@@ -6638,9 +6747,9 @@ function Customers(_ref32) {
               });
             }));
           case 2:
-            return _context6.a(2);
+            return _context.a(2);
         }
-      }, _callee6);
+      }, _callee);
     }));
     function openImport() {
       return _openImport.apply(this, arguments);
@@ -6674,13 +6783,13 @@ function Customers(_ref32) {
       if (x.id !== c.id) return x;
       var archived = x.archived,
         archivedAt = x.archivedAt,
-        rest = _objectWithoutProperties(x, _excluded5);
+        rest = _objectWithoutProperties(x, _excluded);
       return rest;
     }));
     save("invoices", data.invoices.map(function (i) {
       if (i.customerId !== c.id) return i;
       var archived = i.archived,
-        rest = _objectWithoutProperties(i, _excluded6);
+        rest = _objectWithoutProperties(i, _excluded2);
       return rest;
     }));
     setEdit(null);
@@ -6719,10 +6828,10 @@ function Customers(_ref32) {
     }))));
     setImp(null);
   };
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(H, {
-    title: "Customers",
+  return React.createElement("div", null, React.createElement(H, {
+    title: "Clients",
     sub: "".concat(data.customers.length, " total"),
-    right: /*#__PURE__*/React.createElement(Btn, {
+    right: React.createElement(Btn, {
       kind: "primary",
       onClick: function onClick() {
         return setEdit({
@@ -6739,14 +6848,14 @@ function Customers(_ref32) {
           isNew: true
         });
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "plus",
       size: 16,
       sw: 2.4
     }), " Add")
-  }), /*#__PURE__*/React.createElement(NameToggle, {
+  }), React.createElement(NameToggle, {
     onMode: onMode
-  }), nArch > 0 && /*#__PURE__*/React.createElement(Chips, {
+  }), nArch > 0 && React.createElement(Chips, {
     value: view,
     onChange: setView,
     options: [{
@@ -6756,38 +6865,38 @@ function Customers(_ref32) {
       v: "archived",
       l: "Archived (".concat(nArch, ")")
     }]
-  }), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
       marginBottom: 12
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     value: q,
     onChange: function onChange(e) {
       return setQ(e.target.value);
     },
-    placeholder: "Search customers",
+    placeholder: "Search clients",
     style: inputStyle
-  }), /*#__PURE__*/React.createElement(Btn, {
+  }), React.createElement(Btn, {
     onClick: openImport,
     style: {
       whiteSpace: "nowrap"
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " Import")), list.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+  }), " Import")), list.length === 0 ? React.createElement(Empty, {
     icon: "users",
-    title: view === "archived" ? "No archived customers" : "No customers yet",
-    sub: view === "archived" ? "Archived customers and their invoices are kept here for your records." : "Add one, or import your clients from the crew app."
-  }) : /*#__PURE__*/React.createElement("div", {
+    title: view === "archived" ? "No archived clients" : "No clients yet",
+    sub: view === "archived" ? "Archived clients and their invoices are kept here for your records." : "Add one, or import your clients from the crew app."
+  }) : React.createElement("div", {
     style: {
       display: "grid",
       gap: 8
     }
   }, list.map(function (c) {
-    return /*#__PURE__*/React.createElement(Card, {
+    return React.createElement(Card, {
       key: c.id,
       onClick: function onClick() {
         return setEdit(c);
@@ -6801,17 +6910,17 @@ function Customers(_ref32) {
         gap: 10,
         alignItems: "center"
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
         fontSize: 15
       }
-    }, custLabel(c)), /*#__PURE__*/React.createElement("div", {
+    }, custLabel(c)), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim,
@@ -6819,7 +6928,7 @@ function Customers(_ref32) {
         textOverflow: "ellipsis",
         whiteSpace: "nowrap"
       }
-    }, custSub(c) ? custSub(c) + " · " : "", c.address || c.email || c.phone), c.useBilling && c.billingName && /*#__PURE__*/React.createElement("div", {
+    }, custSub(c) ? custSub(c) + " · " : "", c.address || c.email || c.phone), c.useBilling && c.billingName && React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.faint,
@@ -6830,41 +6939,41 @@ function Customers(_ref32) {
     }, "Bills to ", c.billingName), function () {
       var k = payStats(data, c.id);
       if (c.archived && k.owing <= 0) return null;
-      return /*#__PURE__*/React.createElement(React.Fragment, null, k.owing > 0 && /*#__PURE__*/React.createElement("div", {
+      return React.createElement(React.Fragment, null, k.owing > 0 && React.createElement("div", {
         style: {
           fontSize: 12,
           color: k.overdueN ? T.red : T.amber,
           fontWeight: 600
         }
-      }, k.overdueN ? "".concat(k.overdueN, " overdue \xB7 ") : "", money(k.owing), " owing", k.partialN ? " · partly paid" : ""), k.paidN >= 2 && k.avgLate >= 5 && /*#__PURE__*/React.createElement("div", {
+      }, k.overdueN ? "".concat(k.overdueN, " overdue \xB7 ") : "", money(k.owing), " owing", k.partialN ? " · partly paid" : ""), k.paidN >= 2 && k.avgLate >= 5 && React.createElement("div", {
         style: {
           fontSize: 12,
           color: T.faint
         }
       }, "Usually pays about ", k.avgLate, " days late"));
-    }(), c.archived && /*#__PURE__*/React.createElement("div", {
+    }(), c.archived && React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.amber
       }
-    }, "Archived ", c.archivedAt ? fmtDate(c.archivedAt) : "")), bal(c.id) > 0 && /*#__PURE__*/React.createElement("div", {
+    }, "Archived ", c.archivedAt ? fmtDate(c.archivedAt) : "")), bal(c.id) > 0 && React.createElement("div", {
       style: {
         textAlign: "right",
         flexShrink: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         color: T.amber,
         fontWeight: 700,
         fontVariantNumeric: "tabular-nums"
       }
-    }, money(bal(c.id))), /*#__PURE__*/React.createElement("div", {
+    }, money(bal(c.id))), React.createElement("div", {
       style: {
         fontSize: 11,
         color: T.faint
       }
     }, "owing")));
-  })), edit && /*#__PURE__*/React.createElement(CustomerEditor, {
+  })), edit && React.createElement(CustomerEditor, {
     c: edit,
     invoices: data.invoices.filter(function (i) {
       return i.customerId === edit.id;
@@ -6878,7 +6987,7 @@ function Customers(_ref32) {
     },
     onSave: function onSave(x) {
       var isNew = x.isNew,
-        rest = _objectWithoutProperties(x, _excluded7);
+        rest = _objectWithoutProperties(x, _excluded3);
       save("customers", isNew ? [].concat(_toConsumableArray(data.customers), [rest]) : data.customers.map(function (y) {
         return y.id === rest.id ? rest : y;
       }));
@@ -6895,7 +7004,7 @@ function Customers(_ref32) {
     }
   }), arc && function () {
     var k = arcInfo(arc);
-    return /*#__PURE__*/React.createElement(Confirm, {
+    return React.createElement(Confirm, {
       msg: "Archive ".concat(custLabel(arc), "? ").concat(k.n, " invoice").concat(k.n === 1 ? "" : "s", " will be archived with them. Everything stays in your reports and year-end package.").concat(k.owing > 0.005 ? " ".concat(money(k.owing), " is still owing and stays in Outstanding until it is paid.") : "").concat(k.rec ? " ".concat(k.rec, " recurring invoice").concat(k.rec === 1 ? " is" : "s are", " paused.") : "", " You can restore them any time."),
       label: "Archive",
       onNo: function onNo() {
@@ -6905,8 +7014,8 @@ function Customers(_ref32) {
         return doArchive(arc);
       }
     });
-  }(), del && /*#__PURE__*/React.createElement(Confirm, {
-    msg: "Delete ".concat(del.name, "? Their invoices stay, but will show \"No customer\"."),
+  }(), del && React.createElement(Confirm, {
+    msg: "Delete ".concat(del.name, "? Their invoices stay, but will show \"No client\"."),
     onNo: function onNo() {
       return setDel(null);
     },
@@ -6917,19 +7026,19 @@ function Customers(_ref32) {
       setDel(null);
       setEdit(null);
     }
-  }), imp && /*#__PURE__*/React.createElement(Sheet, {
+  }), imp && React.createElement(Sheet, {
     title: "Import from crew app",
     onClose: function onClose() {
       return setImp(null);
     },
-    footer: imp.length ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: imp.length ? React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: function onClick() {
         return setImp(null);
       },
       style: {
         flex: 1
       }
-    }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
       style: {
         flex: 2
@@ -6938,17 +7047,17 @@ function Customers(_ref32) {
     }, "Import ", imp.filter(function (r) {
       return r.pick;
     }).length)) : null
-  }, imp.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+  }, imp.length === 0 ? React.createElement(Empty, {
     icon: "users",
     title: "Nothing new to import",
     sub: "All crew-app clients are already here."
-  }) : /*#__PURE__*/React.createElement("div", {
+  }) : React.createElement("div", {
     style: {
       display: "grid",
       gap: 6
     }
   }, imp.map(function (r, i) {
-    return /*#__PURE__*/React.createElement("label", {
+    return React.createElement("label", {
       key: i,
       style: {
         display: "flex",
@@ -6960,7 +7069,7 @@ function Customers(_ref32) {
         padding: "10px 12px",
         cursor: "pointer"
       }
-    }, /*#__PURE__*/React.createElement("input", {
+    }, React.createElement("input", {
       type: "checkbox",
       checked: r.pick,
       onChange: function onChange() {
@@ -6975,16 +7084,16 @@ function Customers(_ref32) {
         height: 18,
         accentColor: T.green
       }
-    }), /*#__PURE__*/React.createElement("div", {
+    }), React.createElement("div", {
       style: {
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         color: T.text,
         fontWeight: 700
       }
-    }, r.name), /*#__PURE__*/React.createElement("div", {
+    }, r.name), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim
@@ -6992,6 +7101,26 @@ function Customers(_ref32) {
     }, r.address, " \xB7 ", r.src)));
   }))));
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -7029,7 +7158,7 @@ function CustomerEditor(_ref) {
     iShow = _useState6[0],
     setIShow = _useState6[1];
   return React.createElement(Sheet, {
-    title: c.isNew ? "New customer" : "Customer",
+    title: c.isNew ? "New client" : "Client",
     onClose: onClose,
     footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
@@ -7058,6 +7187,13 @@ function CustomerEditor(_ref) {
     value: f.business || "",
     onChange: function onChange(e) {
       return set("business", e.target.value);
+    }
+  }), React.createElement(TextIn, {
+    label: "Property or site (optional)",
+    hint: "Use this when you have several properties under the same name that are billed separately, e.g. Kennedy Rd or Special projects. It is added to the name in lists.",
+    value: f.site || "",
+    onChange: function onChange(e) {
+      return set("site", e.target.value);
     }
   }), React.createElement(TextIn, {
     label: "Email",
@@ -7232,13 +7368,13 @@ function CustomerEditor(_ref) {
       width: "100%",
       marginBottom: 8
     }
-  }, "Restore customer and invoices") : React.createElement(Btn, {
+  }, "Restore client and invoices") : React.createElement(Btn, {
     onClick: onArchive,
     style: {
       width: "100%",
       marginBottom: 8
     }
-  }, "Archive customer and invoices")), !c.isNew && React.createElement(Btn, {
+  }, "Archive client and invoices")), !c.isNew && React.createElement(Btn, {
     kind: "danger",
     onClick: onDelete,
     style: {
@@ -7247,7 +7383,7 @@ function CustomerEditor(_ref) {
   }, React.createElement(Ico, {
     n: "trash",
     size: 16
-  }), " Delete customer"));
+  }), " Delete client"));
 }
 
 // ── Expenses ─────────────────────────────────────────────────────────────────
@@ -11023,7 +11159,7 @@ function Reports(_ref) {
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var revenue = 0,
     hstIn = 0;
@@ -11115,11 +11251,11 @@ function Reports(_ref) {
     }, t), children);
   };
   var exportCsv = function exportCsv(kind) {
-    if (kind === "invoices") downloadText("invoices.csv", ["Number,Customer,Issued,Due,Status,Subtotal,Discount,HST,Total,Paid,Balance"].concat(_toConsumableArray(data.invoices.map(function (i) {
+    if (kind === "invoices") downloadText("invoices.csv", ["Number,Client,Issued,Due,Status,Subtotal,Discount,HST,Total,Paid,Balance"].concat(_toConsumableArray(data.invoices.map(function (i) {
       var c = calc(i);
       return [i.number, custName(i.customerId), i.issueDate, i.dueDate, statusOf(i), c.subtotal, c.disc, c.tax, c.total, c.paid, c.balance].map(csvEscape).join(",");
     }))).join("\n"));
-    if (kind === "payments") downloadText("payments.csv", ["Date,Invoice,Customer,Method,Amount,Revenue (before HST),HST collected"].concat(_toConsumableArray(data.invoices.flatMap(function (i) {
+    if (kind === "payments") downloadText("payments.csv", ["Date,Invoice,Client,Method,Amount,Revenue (before HST),HST collected"].concat(_toConsumableArray(data.invoices.flatMap(function (i) {
       var c = calc(i);
       return (i.payments || []).map(function (p) {
         var a = parseFloat(p.amount) || 0;
@@ -11271,7 +11407,7 @@ function Reports(_ref) {
       }
     })));
   })), React.createElement(Sec, {
-    t: "Revenue by customer"
+    t: "Revenue by client"
   }, Object.keys(byCust).length === 0 ? React.createElement("div", {
     style: {
       color: T.faint,
@@ -11365,7 +11501,7 @@ function Reports(_ref) {
       color: T.dim,
       lineHeight: 1.45
     }
-  }, "See the days you salted, plowed or did sidewalks for a customer in any period, ready to bill.")), React.createElement(Btn, {
+  }, "See the days you salted, plowed or did sidewalks for a client in any period, ready to bill.")), React.createElement(Btn, {
     kind: "primary",
     "data-opendays": true,
     onClick: function onClick() {
@@ -12177,6 +12313,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function FreshBooksImport(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -12304,7 +12450,7 @@ function FreshBooksImport(_ref) {
             });
             if (newExp.length || keepExp.length !== data.expenses.length || (r.patch || []).length) save("expenses", keepExp.concat(newExp));
             setBusy(false);
-            setMsg("Imported. You can find everything under Customers, Invoices and Expenses.");
+            setMsg("Imported. You can find everything under Clients, Invoices and Expenses.");
             setRes(_objectSpread(_objectSpread({}, r), {}, {
               done: true
             }));
@@ -12356,7 +12502,7 @@ function FreshBooksImport(_ref) {
       lineHeight: 1.5,
       marginBottom: 14
     }
-  }, "Choose the CSV files you exported from FreshBooks. You can add one, some or all. Nothing is saved until you review the preview. Anything already in Books (same invoice number, same customer, same expense) is skipped, so it is safe to run again."), slots.map(function (_ref2) {
+  }, "Choose the CSV files you exported from FreshBooks. You can add one, some or all. Nothing is saved until you review the preview. Anything already in Books (same invoice number, same client, same expense) is skipped, so it is safe to run again."), slots.map(function (_ref2) {
     var _ref3 = _slicedToArray(_ref2, 3),
       k = _ref3[0],
       label = _ref3[1],
@@ -12480,7 +12626,7 @@ function FreshBooksImport(_ref) {
       fontSize: 14,
       color: T.text
     }
-  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "", res.patch && res.patch.length ? ", " + res.patch.length + " existing ones get “paid from” and type filled in" : "")), c.paidNoPay > 0 && React.createElement("div", {
+  }, React.createElement("div", null, "Clients: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "", res.patch && res.patch.length ? ", " + res.patch.length + " existing ones get “paid from” and type filled in" : "")), c.paidNoPay > 0 && React.createElement("div", {
     style: {
       marginTop: 10,
       fontSize: 12.5,
@@ -13733,6 +13879,18 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function Settings(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -13995,7 +14153,7 @@ function Settings(_ref) {
       marginBottom: 12,
       lineHeight: 1.5
     }
-  }, "Invoices and reminders are emailed from your Gmail through a small function in your Supabase project (setup steps are in the send-invoice folder). Customers see the invoice in the email, and replies come to your business email above."), React.createElement("label", {
+  }, "Invoices and reminders are emailed from your Gmail through a small function in your Supabase project (setup steps are in the send-invoice folder). Clients see the invoice in the email, and replies come to your business email above."), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -14204,7 +14362,7 @@ function Settings(_ref) {
       marginBottom: 12,
       lineHeight: 1.5
     }
-  }, "Download a copy of all customers, invoices and expenses. Do this regularly. Receipt photos are stored separately and kept as links."), React.createElement("div", {
+  }, "Download a copy of all clients, invoices and expenses. Do this regularly. Receipt photos are stored separately and kept as links."), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -14306,7 +14464,7 @@ function Settings(_ref) {
         fontSize: 12,
         color: T.faint
       }
-    }, s.counts.customers, " customers \xB7 ", s.counts.invoices, " invoices \xB7 ", s.counts.expenses, " expenses")), React.createElement(Btn, {
+    }, s.counts.customers, " clients \xB7 ", s.counts.invoices, " invoices \xB7 ", s.counts.expenses, " expenses")), React.createElement(Btn, {
       onClick: function onClick() {
         return setRst(s);
       },
@@ -14351,6 +14509,28 @@ function Settings(_ref) {
 }
 
 // ── App shell ────────────────────────────────────────────────────────────────
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 var _excluded = ["visitIds"];
 
 
@@ -15008,7 +15188,7 @@ function App() {
       nameDisplay: m
     }));
   };
-  var tabs = [["dash", "home", "Home"], ["invoices", "file", "Invoices"], ["expenses", "receipt", "Expenses"], ["customers", "users", "Customers"], ["accounting", "book", "Accounts"], ["reports", "chart", "Reports"]].filter(function (x) {
+  var tabs = [["dash", "home", "Home"], ["invoices", "file", "Invoices"], ["expenses", "receipt", "Expenses"], ["customers", "users", "Clients"], ["accounting", "book", "Accounts"], ["reports", "chart", "Reports"]].filter(function (x) {
     return (!ro || x[0] !== "customers") && (x[0] !== "accounting" || ro || data.settings.showAccounting);
   });
   var go = function go(t) {
@@ -15353,7 +15533,7 @@ function App() {
       setViewId(null);
     }
   }), rstFile && React.createElement(Confirm, {
-    msg: "Replace everything in the app with this backup (".concat(rstFile.customers.length, " customers, ").concat(rstFile.invoices.length, " invoices, ").concat((rstFile.expenses || []).length, " expenses)? Anything entered since the backup was made will be replaced. Your current data is saved first so you can undo this from Settings, under Automatic backups."),
+    msg: "Replace everything in the app with this backup (".concat(rstFile.customers.length, " clients, ").concat(rstFile.invoices.length, " invoices, ").concat((rstFile.expenses || []).length, " expenses)? Anything entered since the backup was made will be replaced. Your current data is saved first so you can undo this from Settings, under Automatic backups."),
     label: "Restore",
     onNo: function onNo() {
       return setRstFile(null);
@@ -15533,7 +15713,7 @@ function computeYearEnd(data, start, end) {
   var custName = function custName(id) {
     return custLegal(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var inFY = function inFY(d) {
     return d && d >= start && d <= end;
@@ -15560,7 +15740,6 @@ function computeYearEnd(data, start, end) {
     var n = custName(x.i.customerId);
     byCust[n] = (byCust[n] || 0) + x.c.net;
   });
-  // cash view (payments received in the year, split into revenue and HST)
   var pays = [];
   data.invoices.forEach(function (i) {
     var c = calc(i);
@@ -15599,10 +15778,10 @@ function computeYearEnd(data, start, end) {
     k.hst += h;
     k.n++;
   });
-  var cats = Object.entries(byCat).map(function (_ref51) {
-    var _ref52 = _slicedToArray(_ref51, 2),
-      cat = _ref52[0],
-      v = _ref52[1];
+  var cats = Object.entries(byCat).map(function (_ref) {
+    var _ref2 = _slicedToArray(_ref, 2),
+      cat = _ref2[0],
+      v = _ref2[1];
     return {
       cat: cat,
       gross: r2(v.gross),
@@ -15623,7 +15802,6 @@ function computeYearEnd(data, start, end) {
     expGross = r2(cats.reduce(function (s, x) {
       return s + x.gross;
     }, 0));
-  // A/R at year end
   var ar = [];
   data.invoices.forEach(function (i) {
     if (i.status === "Draft" || !i.issueDate || i.issueDate > end) return;
@@ -15709,7 +15887,7 @@ function yearEndPdf(data, R, start, end, label) {
     var o = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
     doc.setFont("helvetica", o.bold ? "bold" : "normal");
     doc.setFontSize(o.size || 10);
-    doc.setTextColor.apply(doc, _toConsumableArray(o.color || K));
+    _callSpread(doc.setTextColor, doc, _toConsumableArray(o.color || K));
     doc.text(String(txt), x, yy, {
       align: o.align || "left",
       maxWidth: o.maxWidth
@@ -15774,7 +15952,6 @@ function yearEndPdf(data, R, start, end, label) {
     }
     y += 17;
   };
-  // cover
   t(s.businessName, M, y + 20, {
     size: 22,
     bold: true
@@ -15794,23 +15971,22 @@ function yearEndPdf(data, R, start, end, label) {
   });
   y += 30;
   para("This package is compiled from the invoices, payments and expenses recorded in Pleasantview Books. Revenue and HST are presented on an invoice-date (accrual) basis, with the cash view shown for comparison. Amounts are in Canadian dollars. It is a bookkeeping summary to support the preparation of the corporation's T2 return and HST return, not a set of financial statements. Items the app does not track are listed at the end for your review.");
-  // income
   H1("1. Income statement (accrual basis)");
   line("Revenue (invoices dated in the year, before HST)", money(R.revAcc), {
     bold: true
   });
   Object.entries(R.byCust).sort(function (a, b) {
     return b[1] - a[1];
-  }).slice(0, 12).forEach(function (_ref53) {
-    var _ref54 = _slicedToArray(_ref53, 2),
-      n = _ref54[0],
-      v = _ref54[1];
+  }).slice(0, 12).forEach(function (_ref) {
+    var _ref2 = _slicedToArray(_ref, 2),
+      n = _ref2[0],
+      v = _ref2[1];
     return line(n, money(r2(v)), {
       indent: 14,
       color: D
     });
   });
-  if (Object.keys(R.byCust).length > 12) line("…other customers in sales-by-customer.csv", "", {
+  if (Object.keys(R.byCust).length > 12) line("…other clients in sales-by-customer.csv", "", {
     indent: 14,
     color: D
   });
@@ -15836,7 +16012,6 @@ function yearEndPdf(data, R, start, end, label) {
   line("Difference (uncollected invoices less prior-year invoices collected)", money(r2(R.revAcc - R.revCash)), {
     color: D
   });
-  // HST
   y += 10;
   H1("2. HST summary");
   line("HST charged on invoices dated in the year (collected or collectible)", money(R.hstAcc));
@@ -15847,7 +16022,6 @@ function yearEndPdf(data, R, start, end, label) {
   });
   y += 4;
   para("For reference, HST actually received with payments in the year was ".concat(money(R.hstCash), ". Reconcile these totals to the HST returns already filed and remittances made. The app does not record filing periods or payments to the CRA."));
-  // expense table
   y += 6;
   H1("3. Expenses by category");
   need(20);
@@ -15930,7 +16104,6 @@ function yearEndPdf(data, R, start, end, label) {
   });
   y += 24;
   para("GIFI codes are suggestions only. Equipment and vehicle purchases that should be capitalized (CCA) are not separated in the app, so any such items sit inside the expense categories above.");
-  // AR
   y += 6;
   H1("4. Accounts receivable at ".concat(fmtDate(end)));
   if (!R.ar.length) para("No unpaid invoices at year end.");else {
@@ -15939,7 +16112,7 @@ function yearEndPdf(data, R, start, end, label) {
       bold: true,
       size: 9
     });
-    t("Customer", 120, y, {
+    t("Client", 120, y, {
       bold: true,
       size: 9
     });
@@ -15994,17 +16167,16 @@ function yearEndPdf(data, R, start, end, label) {
       bold: true,
       rule: true
     });
-    Object.entries(R.buckets).forEach(function (_ref55) {
-      var _ref56 = _slicedToArray(_ref55, 2),
-        k = _ref56[0],
-        v = _ref56[1];
+    Object.entries(R.buckets).forEach(function (_ref3) {
+      var _ref4 = _slicedToArray(_ref3, 2),
+        k = _ref4[0],
+        v = _ref4[1];
       return v > 0 && line(k, money(r2(v)), {
         indent: 14,
         color: D
       });
     });
   }
-  // flags
   y += 10;
   H1("5. Items to review");
   var flags = [];
@@ -16014,7 +16186,7 @@ function yearEndPdf(data, R, start, end, label) {
     return s + (parseFloat(e.amount) || 0);
   }, 0))), " paid. Only 50% is generally deductible, and input tax credits are also limited to 50%. The figures above are not adjusted."));
   if (R.drafts.length) flags.push("".concat(R.drafts.length, " draft invoice").concat(R.drafts.length > 1 ? "s are" : " is", " dated in the year and excluded from revenue."));
-  if (R.noCust.length) flags.push("".concat(R.noCust.length, " invoice").concat(R.noCust.length > 1 ? "s have" : " has", " no customer assigned."));
+  if (R.noCust.length) flags.push("".concat(R.noCust.length, " invoice").concat(R.noCust.length > 1 ? "s have" : " has", " no client assigned."));
   flags.push("Not tracked in this app: payroll and source deductions (CPP, EI, EHT, T4s), subcontractor T4A slips, fixed assets and CCA, loan principal repayments and balances (the BDC loan), shareholder loan, dividends and owner transactions, bank reconciliation, accounts payable at year end, and prepaid or deferred revenue (e.g. snow contracts billed in advance).");
   flags.push("Vehicle expenses are recorded at the full amount paid, with no personal-use portion or kilometre log.");
   flags.forEach(function (f) {
@@ -16758,18 +16930,35 @@ var recTotal = function recTotal(t) {
   var tax = t.taxOn ? sub * (parseFloat(t.taxRate) || 0) / 100 : 0;
   return r2(sub + tax);
 };
-function RecurringEditor(_ref58) {
-  var data = _ref58.data,
-    seed = _ref58.seed,
-    onClose = _ref58.onClose,
-    onSave = _ref58.onSave,
-    onDelete = _ref58.onDelete;
+var _excluded = ["isNew"];
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function RecurringEditor(_ref) {
+  var data = _ref.data,
+    seed = _ref.seed,
+    onClose = _ref.onClose,
+    onSave = _ref.onSave,
+    onDelete = _ref.onDelete;
   var s = data.settings;
   var blank = function blank() {
-    var _data$customers$2;
+    var _data$customers$;
     return {
       id: uid(),
-      customerId: ((_data$customers$2 = data.customers[0]) === null || _data$customers$2 === void 0 ? void 0 : _data$customers$2.id) || "",
+      customerId: ((_data$customers$ = data.customers[0]) === null || _data$customers$ === void 0 ? void 0 : _data$customers$.id) || "",
       lines: [{
         id: uid(),
         desc: "",
@@ -16790,12 +16979,12 @@ function RecurringEditor(_ref58) {
       isNew: true
     };
   };
-  var _useState147 = useState(function () {
+  var _useState = useState(function () {
       return seed ? JSON.parse(JSON.stringify(seed)) : blank();
     }),
-    _useState148 = _slicedToArray(_useState147, 2),
-    f = _useState148[0],
-    setF = _useState148[1];
+    _useState2 = _slicedToArray(_useState, 2),
+    f = _useState2[0],
+    setF = _useState2[1];
   var set = function set(k, v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, k, v));
@@ -16818,7 +17007,7 @@ function RecurringEditor(_ref58) {
   var save = function save() {
     var next = f.isNew || f.startDate !== (seed && seed.startDate) || f.frequency !== (seed && seed.frequency) || f.anchor !== (seed && seed.anchor) ? first : f.nextDate;
     var isNew = f.isNew,
-      rest = _objectWithoutProperties(f, _excluded9);
+      rest = _objectWithoutProperties(f, _excluded);
     onSave(_objectSpread(_objectSpread({}, rest), {}, {
       lines: f.lines.filter(function (l) {
         return l.desc || parseFloat(l.rate) > 0;
@@ -16828,16 +17017,16 @@ function RecurringEditor(_ref58) {
     }));
   };
   var preview = applyTokens(f.reference, first);
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: f.isNew ? "New recurring invoice" : "Recurring invoice",
     onClose: onClose,
     wide: true,
-    footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
       style: {
         flex: 1
       }
-    }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
       disabled: !ok,
       style: {
@@ -16846,8 +17035,8 @@ function RecurringEditor(_ref58) {
       },
       onClick: save
     }, "Save"))
-  }, /*#__PURE__*/React.createElement(Select, {
-    label: "Customer",
+  }, React.createElement(Select, {
+    label: "Client",
     value: f.customerId,
     onChange: function onChange(e) {
       return set("customerId", Number(e.target.value) || e.target.value);
@@ -16863,7 +17052,7 @@ function RecurringEditor(_ref58) {
         l: custOption(x)
       };
     })))
-  }), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       fontSize: 11,
       fontWeight: 700,
@@ -16873,7 +17062,7 @@ function RecurringEditor(_ref58) {
       margin: "4px 0 8px"
     }
   }, "Line items"), f.lines.map(function (l) {
-    return /*#__PURE__*/React.createElement("div", {
+    return React.createElement("div", {
       key: l.id,
       style: {
         display: "grid",
@@ -16882,14 +17071,14 @@ function RecurringEditor(_ref58) {
         marginBottom: 8,
         alignItems: "center"
       }
-    }, /*#__PURE__*/React.createElement("input", {
+    }, React.createElement("input", {
       value: l.desc,
       onChange: function onChange(e) {
         return setLine(l.id, "desc", e.target.value);
       },
       placeholder: "Description",
       style: inputStyle
-    }), /*#__PURE__*/React.createElement("input", {
+    }), React.createElement("input", {
       value: l.qty,
       type: "number",
       inputMode: "decimal",
@@ -16900,7 +17089,7 @@ function RecurringEditor(_ref58) {
         padding: "10px 6px",
         textAlign: "center"
       })
-    }), /*#__PURE__*/React.createElement("input", {
+    }), React.createElement("input", {
       value: l.rate,
       type: "number",
       inputMode: "decimal",
@@ -16909,7 +17098,7 @@ function RecurringEditor(_ref58) {
       },
       placeholder: "Rate",
       style: inputStyle
-    }), /*#__PURE__*/React.createElement("button", {
+    }), React.createElement("button", {
       onClick: function onClick() {
         return setF(function (p) {
           return _objectSpread(_objectSpread({}, p), {}, {
@@ -16926,11 +17115,11 @@ function RecurringEditor(_ref58) {
         color: T.faint,
         cursor: "pointer"
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "trash",
       size: 16
     })));
-  }), /*#__PURE__*/React.createElement(Btn, {
+  }), React.createElement(Btn, {
     onClick: function onClick() {
       return setF(function (p) {
         return _objectSpread(_objectSpread({}, p), {}, {
@@ -16947,10 +17136,10 @@ function RecurringEditor(_ref58) {
       width: "100%",
       marginBottom: 12
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "plus",
     size: 16
-  }), " Add line"), /*#__PURE__*/React.createElement("label", {
+  }), " Add line"), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -16959,44 +17148,44 @@ function RecurringEditor(_ref58) {
       fontSize: 14,
       marginBottom: 6
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: f.taxOn,
     onChange: function onChange(e) {
       return set("taxOn", e.target.checked);
     }
-  }), " Charge HST (", f.taxRate, "%)"), /*#__PURE__*/React.createElement("div", {
+  }), " Charge HST (", f.taxRate, "%)"), React.createElement("div", {
     style: {
       fontSize: 13,
       color: T.dim,
       marginBottom: 14
     }
-  }, "Each invoice totals ", /*#__PURE__*/React.createElement("b", {
+  }, "Each invoice totals ", React.createElement("b", {
     style: {
       color: T.text
     }
-  }, money(recTotal(f)))), /*#__PURE__*/React.createElement("div", {
+  }, money(recTotal(f)))), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
       gap: 10
     }
-  }, /*#__PURE__*/React.createElement(Select, {
+  }, React.createElement(Select, {
     label: "Repeats",
     value: f.frequency,
     onChange: function onChange(e) {
       return set("frequency", e.target.value);
     },
-    options: Object.entries(FREQS).map(function (_ref59) {
-      var _ref60 = _slicedToArray(_ref59, 2),
-        v = _ref60[0],
-        l = _ref60[1];
+    options: Object.entries(FREQS).map(function (_ref2) {
+      var _ref3 = _slicedToArray(_ref2, 2),
+        v = _ref3[0],
+        l = _ref3[1];
       return {
         v: v,
         l: l
       };
     })
-  }), monthly ? /*#__PURE__*/React.createElement(Select, {
+  }), monthly ? React.createElement(Select, {
     label: "Invoice date",
     value: f.anchor,
     onChange: function onChange(e) {
@@ -17013,38 +17202,38 @@ function RecurringEditor(_ref58) {
       v: 31,
       l: "Last day of month"
     }])
-  }) : /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement(TextIn, {
+  }) : React.createElement("div", null), React.createElement(TextIn, {
     label: "Starts",
     type: "date",
     value: f.startDate,
     onChange: function onChange(e) {
       return set("startDate", e.target.value);
     }
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "Ends (optional)",
     type: "date",
     value: f.endDate || "",
     onChange: function onChange(e) {
       return set("endDate", e.target.value);
     }
-  })), /*#__PURE__*/React.createElement("div", {
+  })), React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       margin: "-4px 0 14px"
     }
-  }, "First invoice is dated ", /*#__PURE__*/React.createElement("b", {
+  }, "First invoice is dated ", React.createElement("b", {
     style: {
       color: T.mid
     }
-  }, fmtDate(first)), f.endDate ? ", last on or before ".concat(fmtDate(f.endDate)) : ", and continues until you pause or end it", ". Snow contracts: set the start and end dates to the season."), /*#__PURE__*/React.createElement(Select, {
+  }, fmtDate(first)), f.endDate ? ", last on or before ".concat(fmtDate(f.endDate)) : ", and continues until you pause or end it", ". Snow contracts: set the start and end dates to the season."), React.createElement(Select, {
     label: "Terms",
     value: f.terms,
     onChange: function onChange(e) {
       return set("terms", e.target.value);
     },
     options: Object.keys(TERMS)
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "Reference",
     value: f.reference || "",
     onChange: function onChange(e) {
@@ -17052,39 +17241,50 @@ function RecurringEditor(_ref58) {
     },
     placeholder: "e.g. {period}",
     hint: "Fills in automatically: {period} = Sept 1 - Sept 30, {month} = September 2026, {prevmonth}, {year}.".concat(f.reference ? " First invoice will read: ".concat(preview) : "")
-  }), /*#__PURE__*/React.createElement(TextIn, {
-    label: "Notes to customer",
+  }), React.createElement(TextIn, {
+    label: "Notes to client",
     value: f.notes || "",
     onChange: function onChange(e) {
       return set("notes", e.target.value);
     },
     placeholder: "Optional"
-  }), !f.isNew && /*#__PURE__*/React.createElement(Btn, {
+  }), !f.isNew && React.createElement(Btn, {
     kind: "danger",
     onClick: onDelete,
     style: {
       width: "100%"
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "trash",
     size: 16
   }), " Delete recurring invoice"));
 }
-function RecurringList(_ref61) {
-  var data = _ref61.data,
-    save = _ref61.save,
-    onClose = _ref61.onClose,
-    onEdit = _ref61.onEdit,
-    onNew = _ref61.onNew,
-    onDue = _ref61.onDue,
-    ro = _ref61.ro;
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+function RecurringList(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    onClose = _ref.onClose,
+    onEdit = _ref.onEdit,
+    onNew = _ref.onNew,
+    onDue = _ref.onDue,
+    ro = _ref.ro;
   var list = _toConsumableArray(data.recurring || []).sort(function (a, b) {
     return (a.nextDate || "").localeCompare(b.nextDate || "");
   });
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var due = (data.recurring || []).reduce(function (n, t) {
     return n + dueDates(t).length;
@@ -17095,7 +17295,6 @@ function RecurringList(_ref61) {
       if (x.active) return _objectSpread(_objectSpread({}, x), {}, {
         active: false
       });
-      // resuming: skip missed periods instead of billing them all
       var n = x.nextDate || todayStr(),
         g = 0;
       while (n < todayStr() && g++ < 400) n = advanceDate(n, x.frequency, x.anchor);
@@ -17112,22 +17311,22 @@ function RecurringList(_ref61) {
       }) : x;
     }));
   };
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: "Recurring invoices",
     onClose: onClose,
     wide: true,
-    footer: ro ? null : /*#__PURE__*/React.createElement(Btn, {
+    footer: ro ? null : React.createElement(Btn, {
       kind: "primary",
       onClick: onNew,
       style: {
         flex: 1
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "plus",
       size: 16,
       sw: 2.4
     }), " New recurring invoice")
-  }, due > 0 && /*#__PURE__*/React.createElement("div", {
+  }, due > 0 && React.createElement("div", {
     onClick: onDue,
     style: {
       cursor: "pointer",
@@ -17140,11 +17339,11 @@ function RecurringList(_ref61) {
       fontWeight: 700,
       marginBottom: 12
     }
-  }, due, " invoice", due > 1 ? "s are" : " is", " ready to create. Tap to review."), list.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+  }, due, " invoice", due > 1 ? "s are" : " is", " ready to create. Tap to review."), list.length === 0 ? React.createElement(Empty, {
     icon: "file",
     title: "No recurring invoices",
     sub: "Set up monthly service or seasonal snow contracts once, then create each period's invoice in one tap. You can also open any invoice and choose Make recurring."
-  }) : /*#__PURE__*/React.createElement("div", {
+  }) : React.createElement("div", {
     style: {
       display: "grid",
       gap: 8
@@ -17152,13 +17351,13 @@ function RecurringList(_ref61) {
   }, list.map(function (t) {
     var ended = t.endDate && t.nextDate > t.endDate;
     var st = ended ? "Ended" : !t.active ? "Paused" : null;
-    return /*#__PURE__*/React.createElement(Card, {
+    return React.createElement(Card, {
       key: t.id,
       style: {
         padding: 14,
         opacity: st ? 0.7 : 1
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       onClick: function onClick() {
         return !ro && onEdit(t);
       },
@@ -17168,11 +17367,11 @@ function RecurringList(_ref61) {
         justifyContent: "space-between",
         gap: 10
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
@@ -17180,34 +17379,34 @@ function RecurringList(_ref61) {
         textOverflow: "ellipsis",
         whiteSpace: "nowrap"
       }
-    }, custName(t.customerId)), /*#__PURE__*/React.createElement("div", {
+    }, custName(t.customerId)), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim
       }
-    }, FREQS[t.frequency], ["monthly", "quarterly", "yearly"].includes(t.frequency) ? t.anchor === 31 ? ", last day" : ", day ".concat(t.anchor) : "", " \xB7 ", (t.lines[0] || {}).desc || "Invoice", t.lines.length > 1 ? " +".concat(t.lines.length - 1) : "")), /*#__PURE__*/React.createElement("div", {
+    }, FREQS[t.frequency], ["monthly", "quarterly", "yearly"].includes(t.frequency) ? t.anchor === 31 ? ", last day" : ", day ".concat(t.anchor) : "", " \xB7 ", (t.lines[0] || {}).desc || "Invoice", t.lines.length > 1 ? " +".concat(t.lines.length - 1) : "")), React.createElement("div", {
       style: {
         textAlign: "right",
         flexShrink: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
         fontVariantNumeric: "tabular-nums"
       }
-    }, money(recTotal(t))), /*#__PURE__*/React.createElement("div", {
+    }, money(recTotal(t))), React.createElement("div", {
       style: {
         fontSize: 12,
         color: st ? T.amber : T.dim
       }
-    }, st || "Next ".concat(fmtDate(t.nextDate))))), !ro && !ended && /*#__PURE__*/React.createElement("div", {
+    }, st || "Next ".concat(fmtDate(t.nextDate))))), !ro && !ended && React.createElement("div", {
       style: {
         display: "flex",
         gap: 8,
         marginTop: 10
       }
-    }, /*#__PURE__*/React.createElement(Btn, {
+    }, React.createElement(Btn, {
       onClick: function onClick() {
         return toggle(t);
       },
@@ -17216,7 +17415,7 @@ function RecurringList(_ref61) {
         padding: "8px 10px",
         fontSize: 13
       }
-    }, t.active ? "Pause" : "Resume"), /*#__PURE__*/React.createElement(Btn, {
+    }, t.active ? "Pause" : "Resume"), React.createElement(Btn, {
       onClick: function onClick() {
         return skip(t);
       },
@@ -17228,10 +17427,24 @@ function RecurringList(_ref61) {
     }, "Skip next")));
   })));
 }
-function RecurringDue(_ref62) {
-  var data = _ref62.data,
-    onClose = _ref62.onClose,
-    onCreate = _ref62.onCreate;
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+function RecurringDue(_ref) {
+  var data = _ref.data,
+    onClose = _ref.onClose,
+    onCreate = _ref.onCreate;
   var items = (data.recurring || []).map(function (t) {
     return {
       t: t,
@@ -17243,28 +17456,28 @@ function RecurringDue(_ref62) {
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
-  var _useState149 = useState({}),
-    _useState150 = _slicedToArray(_useState149, 2),
-    off = _useState150[0],
-    setOff = _useState150[1];
-  var _useState151 = useState(false),
-    _useState152 = _slicedToArray(_useState151, 2),
-    email = _useState152[0],
-    setEmail = _useState152[1];
-  var _useState153 = useState(false),
-    _useState154 = _slicedToArray(_useState153, 2),
-    busy = _useState154[0],
-    setBusy = _useState154[1];
-  var _useState155 = useState(""),
-    _useState156 = _slicedToArray(_useState155, 2),
-    msg = _useState156[0],
-    setMsg = _useState156[1];
-  var _useState157 = useState(null),
-    _useState158 = _slicedToArray(_useState157, 2),
-    res = _useState158[0],
-    setRes = _useState158[1];
+  var _useState = useState({}),
+    _useState2 = _slicedToArray(_useState, 2),
+    off = _useState2[0],
+    setOff = _useState2[1];
+  var _useState3 = useState(false),
+    _useState4 = _slicedToArray(_useState3, 2),
+    email = _useState4[0],
+    setEmail = _useState4[1];
+  var _useState5 = useState(false),
+    _useState6 = _slicedToArray(_useState5, 2),
+    busy = _useState6[0],
+    setBusy = _useState6[1];
+  var _useState7 = useState(""),
+    _useState8 = _slicedToArray(_useState7, 2),
+    msg = _useState8[0],
+    setMsg = _useState8[1];
+  var _useState9 = useState(null),
+    _useState0 = _slicedToArray(_useState9, 2),
+    res = _useState0[0],
+    setRes = _useState0[1];
   var chosen = items.filter(function (x) {
     return !off[x.t.id];
   });
@@ -17279,69 +17492,69 @@ function RecurringDue(_ref62) {
       return c.id === x.t.customerId;
     }) || {}).email;
   });
-  var go = /*#__PURE__*/function () {
-    var _go2 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15() {
+  var go = function () {
+    var _go = _asyncToGenerator(_regenerator().m(function _callee() {
       var r;
-      return _regenerator().w(function (_context16) {
-        while (1) switch (_context16.n) {
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.n) {
           case 0:
             setBusy(true);
-            _context16.n = 1;
+            _context.n = 1;
             return onCreate(chosen, email, setMsg);
           case 1:
-            r = _context16.v;
+            r = _context.v;
             setBusy(false);
             setRes(r);
           case 2:
-            return _context16.a(2);
+            return _context.a(2);
         }
-      }, _callee15);
+      }, _callee);
     }));
     function go() {
-      return _go2.apply(this, arguments);
+      return _go.apply(this, arguments);
     }
     return go;
   }();
-  if (res) return /*#__PURE__*/React.createElement(Sheet, {
+  if (res) return React.createElement(Sheet, {
     title: "Recurring invoices",
     onClose: onClose,
-    footer: /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(Btn, {
       kind: "primary",
       onClick: onClose,
       style: {
         flex: 1
       }
     }, "Done")
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       color: T.green,
       fontWeight: 700,
       fontSize: 16,
       marginBottom: 8
     }
-  }, res.created, " invoice", res.created === 1 ? "" : "s", " created", res.emailed ? ", ".concat(res.emailed, " emailed") : " as drafts", "."), res.failed.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, res.created, " invoice", res.created === 1 ? "" : "s", " created", res.emailed ? ", ".concat(res.emailed, " emailed") : " as drafts", "."), res.failed.length > 0 && React.createElement("div", {
     style: {
       color: T.red,
       fontSize: 13,
       lineHeight: 1.6,
       marginBottom: 8
     }
-  }, "Not emailed: ", res.failed.join(", "), ". They are saved as drafts. Open them from Invoices to send."), /*#__PURE__*/React.createElement("div", {
+  }, "Not emailed: ", res.failed.join(", "), ". They are saved as drafts. Open them from Invoices to send."), React.createElement("div", {
     style: {
       fontSize: 13,
       color: T.dim,
       lineHeight: 1.5
     }
   }, "Review them in Invoices. Drafts stay out of your reports until marked sent."));
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: "Ready to create",
     onClose: onClose,
-    footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
       style: {
         flex: 1
       }
-    }, "Not now"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Not now"), React.createElement(Btn, {
       kind: "primary",
       disabled: busy || !count || email && !canEmail,
       style: {
@@ -17350,16 +17563,16 @@ function RecurringDue(_ref62) {
       },
       onClick: go
     }, busy ? msg || "Creating…" : email ? "Create and email ".concat(count) : "Create ".concat(count, " draft").concat(count === 1 ? "" : "s")))
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       display: "grid",
       gap: 8,
       marginBottom: 14
     }
-  }, items.map(function (_ref63) {
-    var t = _ref63.t,
-      dates = _ref63.dates;
-    return /*#__PURE__*/React.createElement("label", {
+  }, items.map(function (_ref2) {
+    var t = _ref2.t,
+      dates = _ref2.dates;
+    return React.createElement("label", {
       key: t.id,
       style: {
         display: "flex",
@@ -17372,7 +17585,7 @@ function RecurringDue(_ref62) {
         cursor: "pointer",
         opacity: off[t.id] ? 0.5 : 1
       }
-    }, /*#__PURE__*/React.createElement("input", {
+    }, React.createElement("input", {
       type: "checkbox",
       checked: !off[t.id],
       onChange: function onChange() {
@@ -17383,29 +17596,29 @@ function RecurringDue(_ref62) {
       style: {
         marginTop: 3
       }
-    }), /*#__PURE__*/React.createElement("div", {
+    }), React.createElement("div", {
       style: {
         flex: 1,
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text
       }
-    }, custName(t.customerId)), /*#__PURE__*/React.createElement("div", {
+    }, custName(t.customerId)), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim
       }
-    }, dates.length === 1 ? "Dated ".concat(fmtDate(dates[0])) : "".concat(dates.length, " periods: ").concat(fmtDate(dates[0]), " to ").concat(fmtDate(dates[dates.length - 1])))), /*#__PURE__*/React.createElement("div", {
+    }, dates.length === 1 ? "Dated ".concat(fmtDate(dates[0])) : "".concat(dates.length, " periods: ").concat(fmtDate(dates[0]), " to ").concat(fmtDate(dates[dates.length - 1])))), React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
         fontVariantNumeric: "tabular-nums"
       }
     }, money(recTotal(t) * dates.length)));
-  })), /*#__PURE__*/React.createElement("div", {
+  })), React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
@@ -17413,7 +17626,7 @@ function RecurringDue(_ref62) {
       color: T.text,
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("span", null, count, " invoice", count === 1 ? "" : "s"), /*#__PURE__*/React.createElement("span", null, money(total))), /*#__PURE__*/React.createElement("label", {
+  }, React.createElement("span", null, count, " invoice", count === 1 ? "" : "s"), React.createElement("span", null, money(total))), React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -17421,19 +17634,19 @@ function RecurringDue(_ref62) {
       color: T.mid,
       fontSize: 14
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: email,
     onChange: function onChange(e) {
       return setEmail(e.target.checked);
     }
-  }), " Also email them to customers now (with PDF)"), email && !canEmail && /*#__PURE__*/React.createElement("div", {
+  }), " Also email them to clients now (with PDF)"), email && !canEmail && React.createElement("div", {
     style: {
       color: T.amber,
       fontSize: 12,
       marginTop: 6
     }
-  }, "Some selected customers have no email saved. Add one in Customers, or create drafts instead."), /*#__PURE__*/React.createElement("div", {
+  }, "Some selected clients have no email saved. Add one in Clients, or create drafts instead."), React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.faint,
@@ -17759,19 +17972,29 @@ function ccaSchedule(data) {
     });
   });
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function buildLedger(data) {
   var E = [];
   var nm = function nm(id) {
     return custLabel(data.customers.find(function (c) {
       return c.id === id;
-    })) || "No customer";
+    })) || "No client";
   };
   var add = function add(date, memo, src, lines, ref) {
-    var ls = lines.map(function (_ref65) {
-      var _ref66 = _slicedToArray(_ref65, 3),
-        a = _ref66[0],
-        d = _ref66[1],
-        c = _ref66[2];
+    var ls = lines.map(function (_ref) {
+      var _ref2 = _slicedToArray(_ref, 3),
+        a = _ref2[0],
+        d = _ref2[1],
+        c = _ref2[2];
       return {
         a: a,
         d: r2(d || 0),
@@ -17815,7 +18038,6 @@ function buildLedger(data) {
     var cost = r2(parseFloat(a.cost) || 0),
       hst = r2(parseFloat(a.hst) || 0);
     if (a.opening) {
-      // owned before using Books: opening entry against retained earnings, at net book value
       var o = (data.settings.uccOpen || {})[a.cls];
       var d = o && o.fy ? addDays(fyStartOf(Number(o.fy)), -1) : a.purchaseDate;
       var prior = r2(parseFloat(a.priorCca) || 0);
@@ -17824,7 +18046,6 @@ function buildLedger(data) {
     }
     add(a.purchaseDate, "Purchase \u2014 ".concat(a.name), "Asset", [["1500", cost, 0], ["2200", hst, 0], ["1000", 0, cost + hst]]);
   });
-  // CCA entries at each fiscal year end, and disposals, processed in date order so accumulated CCA is allocated correctly
   var events = [];
   ccaSchedule(data).forEach(function (r) {
     var d = fyEndOf(r.fy);
@@ -17972,7 +18193,7 @@ function arItems(data, asOf) {
       id: i.id,
       who: custLabel(data.customers.find(function (x) {
         return x.id === i.customerId;
-      })) || "No customer",
+      })) || "No client",
       cid: i.customerId,
       ref: i.number,
       date: i.issueDate,
@@ -18255,11 +18476,11 @@ var AgeTable = function AgeTable(_ref69) {
 };
 
 // ── Accounts receivable ──────────────────────────────────────────────────────
-function ReceivableView(_ref70) {
-  var data = _ref70.data,
-    E = _ref70.E,
-    back = _ref70.back,
-    openInvoice = _ref70.openInvoice;
+function ReceivableView(_ref) {
+  var data = _ref.data,
+    E = _ref.E,
+    back = _ref.back,
+    openInvoice = _ref.openInvoice;
   var items = arItems(data);
   var rows = sumBy(items, "cid");
   var total = r2(items.reduce(function (t, x) {
@@ -18275,32 +18496,32 @@ function ReceivableView(_ref70) {
     }, 0);
   }, 0));
   var ties = Math.abs(gl - total) < 0.01;
-  var _useState161 = useState(null),
-    _useState162 = _slicedToArray(_useState161, 2),
-    open = _useState162[0],
-    setOpen = _useState162[1];
+  var _useState = useState(null),
+    _useState2 = _slicedToArray(_useState, 2),
+    open = _useState2[0],
+    setOpen = _useState2[1];
   var list = open == null ? items : items.filter(function (x) {
     return x.cid === open;
   });
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(BackBar, {
+  return React.createElement("div", null, React.createElement(BackBar, {
     title: "Accounts receivable",
     sub: "".concat(money(total), " owing \xB7 ").concat(items.length, " invoice").concat(items.length === 1 ? "" : "s"),
     back: back,
-    right: /*#__PURE__*/React.createElement(Btn, {
+    right: React.createElement(Btn, {
       onClick: function onClick() {
-        return downloadText("receivables-aging-".concat(todayStr(), ".csv"), toCsv(["Customer", "Invoice", "Issued", "Due", "Days past due", "Balance"], items.map(function (x) {
+        return downloadText("receivables-aging-".concat(todayStr(), ".csv"), toCsv(["Client", "Invoice", "Issued", "Due", "Days past due", "Balance"], items.map(function (x) {
           return [x.who, x.ref, x.date, x.due, Math.max(0, x.days), x.bal];
         })));
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "download",
       size: 16
     }), " CSV")
-  }), /*#__PURE__*/React.createElement(Card, {
+  }), React.createElement(Card, {
     style: {
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       fontSize: 12,
       fontWeight: 700,
@@ -18309,28 +18530,28 @@ function ReceivableView(_ref70) {
       letterSpacing: "0.07em",
       marginBottom: 8
     }
-  }, "Aging by customer (days past due)"), rows.length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, "Aging by client (days past due)"), rows.length === 0 ? React.createElement("div", {
     style: {
       color: T.faint,
       fontSize: 13
     }
-  }, "Nothing owing. Every sent invoice is paid.") : /*#__PURE__*/React.createElement(AgeTable, {
+  }, "Nothing owing. Every sent invoice is paid.") : React.createElement(AgeTable, {
     rows: rows,
-    label: "Customer"
-  }), /*#__PURE__*/React.createElement("div", {
+    label: "Client"
+  }), React.createElement("div", {
     style: {
       fontSize: 12,
       marginTop: 10,
       color: ties ? T.green : T.amber
     }
-  }, ties ? "Ties to the general ledger (account 1100)." : "Does not tie to the ledger: ledger shows ".concat(money(gl), ". Check journal entries posted to 1100."))), rows.length > 0 && /*#__PURE__*/React.createElement(Chips, {
+  }, ties ? "Ties to the general ledger (account 1100)." : "Does not tie to the ledger: ledger shows ".concat(money(gl), ". Check journal entries posted to 1100."))), rows.length > 0 && React.createElement(Chips, {
     value: open == null ? "all" : open,
     onChange: function onChange(v) {
       return setOpen(v === "all" ? null : v);
     },
     options: [{
       v: "all",
-      l: "All customers"
+      l: "All clients"
     }].concat(_toConsumableArray(rows.map(function (r) {
       return {
         v: items.find(function (x) {
@@ -18339,7 +18560,7 @@ function ReceivableView(_ref70) {
         l: r.who
       };
     })))
-  }), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       display: "grid",
       gap: 8
@@ -18347,7 +18568,7 @@ function ReceivableView(_ref70) {
   }, list.sort(function (a, b) {
     return b.days - a.days;
   }).map(function (x) {
-    return /*#__PURE__*/React.createElement(Card, {
+    return React.createElement(Card, {
       key: x.id,
       onClick: function onClick() {
         return openInvoice(x.id);
@@ -18359,22 +18580,22 @@ function ReceivableView(_ref70) {
         justifyContent: "space-between",
         gap: 10
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
         fontSize: 14
       }
-    }, x.ref, " \xB7 ", x.who), /*#__PURE__*/React.createElement("div", {
+    }, x.ref, " \xB7 ", x.who), React.createElement("div", {
       style: {
         fontSize: 12,
         color: x.days > 0 ? T.red : T.dim
       }
-    }, x.days > 0 ? "".concat(x.days, " days past due") : "Due ".concat(fmtDate(x.due)))), /*#__PURE__*/React.createElement("div", {
+    }, x.days > 0 ? "".concat(x.days, " days past due") : "Due ".concat(fmtDate(x.due)))), React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
