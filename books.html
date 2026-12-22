@@ -3493,6 +3493,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function Dashboard(_ref) {
   var data = _ref.data,
     go = _ref.go,
@@ -4001,6 +4011,7 @@ function Dashboard(_ref) {
   }) : React.createElement("div", {
     style: {
       display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr)",
       gap: 8
     }
   }, recent.map(function (_ref4) {
@@ -4241,6 +4252,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function InvoiceList(_ref) {
   var data = _ref.data,
     openInvoice = _ref.openInvoice,
@@ -4375,6 +4396,7 @@ function InvoiceList(_ref) {
   }) : React.createElement("div", {
     style: {
       display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr)",
       gap: 8
     }
   }, rows.map(function (_ref2) {
@@ -6726,6 +6748,75 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function Customers(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -6945,7 +7036,11 @@ function Customers(_ref) {
       return setQ(e.target.value);
     },
     placeholder: "Search clients",
-    style: inputStyle
+    style: Object.assign({}, inputStyle, {
+      flex: 1,
+      minWidth: 0,
+      width: "auto"
+    })
   }), React.createElement(Btn, {
     onClick: openImport,
     style: {
@@ -6961,6 +7056,7 @@ function Customers(_ref) {
   }) : React.createElement("div", {
     style: {
       display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr)",
       gap: 8
     }
   }, list.map(function (c) {
@@ -6986,17 +7082,27 @@ function Customers(_ref) {
       style: {
         fontWeight: 700,
         color: T.text,
-        fontSize: 15
+        fontSize: 15,
+        overflowWrap: "anywhere"
       }
-    }, custLabel(c)), React.createElement("div", {
+    }, custLabel(c)), custSub(c) && custLabel(c).indexOf(custSub(c)) < 0 && React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim,
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap"
+        marginTop: 1
       }
-    }, custSub(c) ? custSub(c) + " · " : "", c.address || c.email || c.phone), c.useBilling && c.billingName && React.createElement("div", {
+    }, custSub(c)), React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.dim,
+        marginTop: 2,
+        lineHeight: 1.4,
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden"
+      }
+    }, c.address || c.email || c.phone), c.useBilling && c.billingName && React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.faint,
@@ -9564,6 +9670,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -9881,6 +9999,7 @@ function Expenses(_ref) {
   }) : React.createElement("div", {
     style: {
       display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr)",
       gap: 8
     }
   }, list.map(function (e) {
