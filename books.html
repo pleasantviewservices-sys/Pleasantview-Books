@@ -1992,7 +1992,7 @@ function makeInvoicePdf(_ref) {
     M = 50,
     R = W - M,
     G = [46, 125, 79],
-    K = [22, 25, 28];
+    K = [0, 0, 0];
   var mdy = function mdy(d) {
     return d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
   };
@@ -2015,36 +2015,42 @@ function makeInvoicePdf(_ref) {
     return y + arr.filter(Boolean).length * 14;
   };
   try {
-    doc.addImage(LOGO_URL, "PNG", 98, 54, 114 * 319 / 360, 114);
+    doc.addImage(LOGO_URL, "PNG", 98, 75, 114 * 319 / 360, 114);
   } catch (_unused) {}
   var addr = [s.businessName, s.phone].concat(String(s.address || "").split("\n"));
-  lines(addr, R, 48.5, {
+  lines(addr, R, 62, {
     align: "right"
   });
-  var y = 236;
+  var y = 252;
   t("Billed To", M, y, {
     color: G
   });
   lines(billToLines(cust, inv.hideContact).flatMap(function (l) {
     return String(l).split("\n");
+  }).flatMap(function (l) {
+    if (doc.getTextWidth(l) <= 148) return [l];
+    var a = addrSplit(l);
+    return (a[1] ? a : [l]).flatMap(function (x) {
+      return doc.splitTextToSize(x, 148);
+    });
   }), M, y + 14, {});
-  t("Date of Issue", 234, y, {
+  t("Date of Issue", 210, y, {
     color: G
   });
-  t(mdy(inv.issueDate), 234, y + 14);
-  t("Due Date", 234, y + 39, {
+  t(mdy(inv.issueDate), 210, y + 14);
+  t("Due Date", 210, y + 39, {
     color: G
   });
-  t(mdy(inv.dueDate), 234, y + 53);
-  t("Invoice Number", 347, y, {
+  t(mdy(inv.dueDate), 210, y + 53);
+  t("Invoice Number", 322, y, {
     color: G
   });
-  t(inv.number.replace("-", " - "), 347, y + 14);
+  t(inv.number.replace("-", " - "), 322, y + 14);
   if (inv.reference) {
-    t("Reference", 347, y + 39, {
+    t("Reference", 322, y + 39, {
       color: G
     });
-    t(inv.reference, 347, y + 53, {
+    t(inv.reference, 322, y + 53, {
       maxWidth: 120
     });
   }
