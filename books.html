@@ -6658,6 +6658,29 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["archived", "archivedAt"],
+  _excluded2 = ["archived"],
+  _excluded3 = ["isNew"];
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function Customers(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -7001,6 +7024,34 @@ function Customers(_ref) {
     },
     onRestore: function onRestore() {
       return doRestore(edit);
+    },
+    others: data.customers.filter(function (y) {
+      return y.id !== edit.id && !y.archived;
+    }),
+    onMove: function onMove(ids, dest) {
+      var tid = dest.id;
+      if (dest.isNew) {
+        var nc = {
+          id: uid() + Math.random(),
+          name: edit.name || "",
+          business: edit.business || "",
+          site: dest.site || "",
+          email: edit.email || "",
+          phone: edit.phone || "",
+          address: dest.address || "",
+          useBilling: !!edit.useBilling,
+          billingName: edit.billingName || "",
+          billingAddress: ""
+        };
+        tid = nc.id;
+        save("customers", data.customers.concat([nc]));
+      }
+      save("invoices", data.invoices.map(function (i) {
+        return ids[i.id] ? Object.assign({}, i, {
+          customerId: tid
+        }) : i;
+      }));
+      setEdit(null);
     }
   }), arc && function () {
     var k = arcInfo(arc);
@@ -7141,6 +7192,223 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function MoveInvoices(_ref) {
+  var from = _ref.from,
+    invoices = _ref.invoices,
+    others = _ref.others,
+    onClose = _ref.onClose,
+    onMove = _ref.onMove;
+  var _useState = useState({}),
+    _useState2 = _slicedToArray(_useState, 2),
+    sel = _useState2[0],
+    setSel = _useState2[1];
+  var _useState3 = useState("new"),
+    _useState4 = _slicedToArray(_useState3, 2),
+    dest = _useState4[0],
+    setDest = _useState4[1];
+  var _useState5 = useState(""),
+    _useState6 = _slicedToArray(_useState5, 2),
+    site = _useState6[0],
+    setSite = _useState6[1];
+  var _useState7 = useState(""),
+    _useState8 = _slicedToArray(_useState7, 2),
+    addr = _useState8[0],
+    setAddr = _useState8[1];
+  var _useState9 = useState(""),
+    _useState0 = _slicedToArray(_useState9, 2),
+    q = _useState0[0],
+    setQ = _useState0[1];
+  var list = invoices.slice().sort(function (a, b) {
+    return String(b.issueDate || "").localeCompare(String(a.issueDate || ""));
+  });
+  var n = Object.keys(sel).filter(function (k) {
+    return sel[k];
+  }).length;
+  var toggle = function toggle(id) {
+    return setSel(function (s) {
+      var o = Object.assign({}, s);
+      o[id] = !o[id];
+      return o;
+    });
+  };
+  var ok = n > 0 && (dest !== "new" || site.trim() || addr.trim());
+  var go = function go() {
+    var ids = {};
+    Object.keys(sel).forEach(function (k) {
+      if (sel[k]) ids[k] = 1;
+    });
+    onMove(ids, dest === "new" ? {
+      isNew: true,
+      site: site.trim(),
+      address: addr.trim()
+    } : {
+      id: Number(dest)
+    });
+  };
+  var desc = function desc(i) {
+    var l = (i.lines || []).find(function (x) {
+      return x.desc;
+    });
+    return l ? String(l.desc).split("\n")[0].slice(0, 60) : "";
+  };
+  var shown = list.filter(function (i) {
+    return !q.trim() || (i.number + " " + desc(i) + " " + (i.notes || "")).toLowerCase().indexOf(q.trim().toLowerCase()) >= 0;
+  });
+  return React.createElement(Sheet, {
+    wide: true,
+    title: "Move invoices",
+    onClose: onClose,
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
+      onClick: onClose,
+      style: {
+        flex: 1
+      }
+    }, "Cancel"), React.createElement(Btn, {
+      "data-movego": true,
+      kind: "primary",
+      disabled: !ok,
+      onClick: go,
+      style: {
+        flex: 2,
+        opacity: ok ? 1 : 0.45
+      }
+    }, n ? "Move " + n + " invoice" + (n === 1 ? "" : "s") : "Move"))
+  }, React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.mid,
+      lineHeight: 1.5,
+      marginBottom: 12
+    }
+  }, "Tick the invoices that belong to a different property. Payments and numbers stay exactly as they are. Only the client on them changes."), React.createElement("div", {
+    style: {
+      background: T.card2,
+      border: "1px solid " + T.line,
+      borderRadius: 10,
+      padding: "12px 12px 2px",
+      marginBottom: 12
+    }
+  }, React.createElement(Select, {
+    label: "Move them to",
+    "data-movedest": true,
+    value: dest,
+    onChange: function onChange(ev) {
+      return setDest(ev.target.value);
+    },
+    options: [{
+      v: "new",
+      l: "＋ A new client (same business, different property)"
+    }].concat(others.map(function (o) {
+      return {
+        v: String(o.id),
+        l: custOption(o)
+      };
+    }))
+  }), dest === "new" && React.createElement("div", null, React.createElement(TextIn, {
+    label: "Property or site",
+    "data-movesite": true,
+    value: site,
+    onChange: function onChange(ev) {
+      return setSite(ev.target.value);
+    },
+    placeholder: "e.g. 770 Lawrence"
+  }), React.createElement(Field, {
+    label: "Address of this property"
+  }, React.createElement("textarea", {
+    "data-moveaddr": true,
+    rows: 2,
+    value: addr,
+    onChange: function onChange(ev) {
+      return setAddr(ev.target.value);
+    },
+    style: Object.assign({}, inputStyle, {
+      resize: "vertical"
+    })
+  })))), React.createElement("input", {
+    value: q,
+    onChange: function onChange(ev) {
+      return setQ(ev.target.value);
+    },
+    placeholder: "Search these invoices",
+    style: Object.assign({}, inputStyle, {
+      marginBottom: 10
+    })
+  }), React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 6
+    }
+  }, shown.map(function (i) {
+    return React.createElement("label", {
+      key: i.id,
+      "data-moverow": true,
+      style: {
+        display: "flex",
+        gap: 10,
+        alignItems: "center",
+        padding: "9px 12px",
+        background: sel[i.id] ? "rgba(132,204,22,0.12)" : T.card2,
+        border: "1px solid " + (sel[i.id] ? T.green : T.line),
+        borderRadius: 8,
+        cursor: "pointer"
+      }
+    }, React.createElement("input", {
+      type: "checkbox",
+      checked: !!sel[i.id],
+      onChange: function onChange() {
+        return toggle(i.id);
+      },
+      style: {
+        width: 18,
+        height: 18,
+        accentColor: T.green,
+        flexShrink: 0
+      }
+    }), React.createElement("div", {
+      style: {
+        minWidth: 0,
+        flex: 1
+      }
+    }, React.createElement("div", {
+      style: {
+        color: T.text,
+        fontWeight: 700,
+        fontSize: 14
+      }
+    }, i.number, " ", React.createElement("span", {
+      style: {
+        color: T.dim,
+        fontWeight: 400,
+        fontSize: 12
+      }
+    }, "\xB7 ", fmtDate(i.issueDate))), React.createElement("div", {
+      style: {
+        color: T.dim,
+        fontSize: 12,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, desc(i))), React.createElement("div", {
+      style: {
+        color: T.mid,
+        fontSize: 13,
+        fontVariantNumeric: "tabular-nums",
+        flexShrink: 0
+      }
+    }, money(calc(i).total)));
+  })));
+}
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function CustomerEditor(_ref) {
   var c = _ref.c,
     invoices = _ref.invoices,
@@ -7149,7 +7417,9 @@ function CustomerEditor(_ref) {
     onDelete = _ref.onDelete,
     onArchive = _ref.onArchive,
     onRestore = _ref.onRestore,
-    openInvoice = _ref.openInvoice;
+    openInvoice = _ref.openInvoice,
+    onMove = _ref.onMove,
+    others = _ref.others;
   var _useState = useState(c),
     _useState2 = _slicedToArray(_useState, 2),
     f = _useState2[0],
@@ -7167,6 +7437,10 @@ function CustomerEditor(_ref) {
     _useState6 = _slicedToArray(_useState5, 2),
     iShow = _useState6[0],
     setIShow = _useState6[1];
+  var _useState7 = useState(false),
+    _useState8 = _slicedToArray(_useState7, 2),
+    mv = _useState8[0],
+    setMv = _useState8[1];
   return React.createElement(Sheet, {
     title: c.isNew ? "New client" : "Client",
     onClose: onClose,
@@ -7373,7 +7647,24 @@ function CustomerEditor(_ref) {
         color: STATUS_STYLE[statusOf(i)].c
       }
     }, statusOf(i))));
-  })), !c.isNew && (c.archived ? React.createElement(Btn, {
+  }), onMove && !c.isNew && React.createElement(Btn, {
+    "data-moveinv": true,
+    onClick: function onClick() {
+      return setMv(true);
+    },
+    style: {
+      width: "100%",
+      marginTop: 4
+    }
+  }, "Move invoices to another client\u2026")), mv && React.createElement(MoveInvoices, {
+    from: c,
+    invoices: invoices,
+    others: others || [],
+    onClose: function onClose() {
+      return setMv(false);
+    },
+    onMove: onMove
+  }), !c.isNew && (c.archived ? React.createElement(Btn, {
     onClick: onRestore,
     style: {
       width: "100%",
