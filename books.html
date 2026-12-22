@@ -9603,6 +9603,335 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ReceiptCropper(_ref) {
+  var src = _ref.src,
+    onDone = _ref.onDone,
+    onClose = _ref.onClose;
+  useBackClose(onClose);
+  var _useState = useState(null),
+    _useState2 = _slicedToArray(_useState, 2),
+    img = _useState2[0],
+    setImg = _useState2[1];
+  var _useState3 = useState(null),
+    _useState4 = _slicedToArray(_useState3, 2),
+    r = _useState4[0],
+    setR = _useState4[1];
+  var _useState5 = useState(""),
+    _useState6 = _slicedToArray(_useState5, 2),
+    bad = _useState6[0],
+    setBad = _useState6[1];
+  var drag = useRef(null);
+  var MINF = 0.05;
+  var load = function load(s, box) {
+    var i = new Image();
+    if (String(s).indexOf("data:") !== 0) i.crossOrigin = "anonymous";
+    i.onload = function () {
+      setImg(i);
+      setR(box || {
+        x: 0.04,
+        y: 0.04,
+        w: 0.92,
+        h: 0.92
+      });
+    };
+    i.onerror = function () {
+      return setBad("This picture could not be opened for cropping.");
+    };
+    i.src = s;
+  };
+  useEffect(function () {
+    load(src, null);
+  }, []);
+  if (bad) return React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 1600,
+      background: "rgba(0,0,0,0.92)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20
+    }
+  }, React.createElement("div", {
+    style: {
+      color: "#fff",
+      textAlign: "center"
+    }
+  }, React.createElement("div", {
+    style: {
+      marginBottom: 14
+    }
+  }, bad), React.createElement(Btn, {
+    onClick: onClose
+  }, "Close")));
+  if (!img || !r) return React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 1600,
+      background: "rgba(0,0,0,0.92)",
+      color: "#fff",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, "Opening\u2026");
+  var MAXW = Math.min(window.innerWidth - 24, 760),
+    MAXH = window.innerHeight - 170;
+  var sc = Math.min(MAXW / img.width, MAXH / img.height),
+    dw = Math.round(img.width * sc),
+    dh = Math.round(img.height * sc);
+  var cl = function cl(v, a, b) {
+    return Math.max(a, Math.min(b, v));
+  };
+  var down = function down(mode, ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    drag.current = {
+      mode: mode,
+      sx: ev.clientX,
+      sy: ev.clientY,
+      r0: {
+        x: r.x,
+        y: r.y,
+        w: r.w,
+        h: r.h
+      }
+    };
+    try {
+      ev.currentTarget.setPointerCapture(ev.pointerId);
+    } catch (e) {}
+  };
+  var move = function move(ev) {
+    var d = drag.current;
+    if (!d) return;
+    var dx = (ev.clientX - d.sx) / dw,
+      dy = (ev.clientY - d.sy) / dh,
+      o = d.r0,
+      m = d.mode;
+    var x = o.x,
+      y = o.y,
+      w = o.w,
+      h = o.h;
+    if (m === "move") {
+      x = cl(o.x + dx, 0, 1 - o.w);
+      y = cl(o.y + dy, 0, 1 - o.h);
+    } else {
+      if (m.indexOf("l") >= 0) {
+        var x1 = cl(o.x + dx, 0, o.x + o.w - MINF);
+        x = x1;
+        w = o.x + o.w - x1;
+      }
+      if (m.indexOf("r") >= 0) {
+        w = cl(o.w + dx, MINF, 1 - o.x);
+      }
+      if (m.indexOf("t") >= 0) {
+        var y1 = cl(o.y + dy, 0, o.y + o.h - MINF);
+        y = y1;
+        h = o.y + o.h - y1;
+      }
+      if (m.indexOf("b") >= 0) {
+        h = cl(o.h + dy, MINF, 1 - o.y);
+      }
+    }
+    setR({
+      x: x,
+      y: y,
+      w: w,
+      h: h
+    });
+  };
+  var up = function up() {
+    drag.current = null;
+  };
+  var rotate = function rotate() {
+    try {
+      var s = Math.min(1, 2400 / Math.max(img.width, img.height)),
+        c = document.createElement("canvas");
+      c.width = Math.round(img.height * s);
+      c.height = Math.round(img.width * s);
+      var g = c.getContext("2d");
+      g.translate(c.width, 0);
+      g.rotate(Math.PI / 2);
+      g.drawImage(img, 0, 0, Math.round(img.width * s), Math.round(img.height * s));
+      load(c.toDataURL("image/jpeg", 0.9), null);
+    } catch (e) {
+      setBad("This picture cannot be rotated here. Remove it and take the photo again.");
+    }
+  };
+  var apply = function apply() {
+    try {
+      var sx = r.x * img.width,
+        sy = r.y * img.height,
+        sw = r.w * img.width,
+        sh = r.h * img.height,
+        s = Math.min(1, 1600 / Math.max(sw, sh));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(sw * s));
+      c.height = Math.max(1, Math.round(sh * s));
+      c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      onDone(c.toDataURL("image/jpeg", 0.8), img.src);
+    } catch (e) {
+      setBad("This picture cannot be cropped here (it is stored in a way the browser will not edit). Remove it and take the photo again.");
+    }
+  };
+  var hs = function hs(m, left, top, cur) {
+    return React.createElement("div", {
+      key: m,
+      "data-croph": m,
+      onPointerDown: function onPointerDown(ev) {
+        return down(m, ev);
+      },
+      onPointerMove: move,
+      onPointerUp: up,
+      onPointerCancel: up,
+      style: {
+        position: "absolute",
+        left: left,
+        top: top,
+        width: 40,
+        height: 40,
+        marginLeft: -20,
+        marginTop: -20,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: cur,
+        touchAction: "none"
+      }
+    }, React.createElement("div", {
+      style: {
+        width: 16,
+        height: 16,
+        borderRadius: 4,
+        background: "#fff",
+        border: "2px solid " + T.green,
+        boxShadow: "0 0 0 1px rgba(0,0,0,0.4)"
+      }
+    }));
+  };
+  var px = r.x * dw,
+    py = r.y * dh,
+    pw = r.w * dw,
+    ph = r.h * dh;
+  return React.createElement("div", {
+    "data-cropper": true,
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 1600,
+      background: "rgba(0,0,0,0.94)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      padding: 12,
+      gap: 10
+    }
+  }, React.createElement("div", {
+    style: {
+      color: "#fff",
+      fontSize: 13,
+      textAlign: "center"
+    }
+  }, "Drag the corners or edges to frame the receipt. Drag inside to move it."), React.createElement("div", {
+    style: {
+      position: "relative",
+      width: dw,
+      height: dh,
+      overflow: "hidden",
+      flexShrink: 0,
+      touchAction: "none"
+    }
+  }, React.createElement("img", {
+    src: img.src,
+    alt: "",
+    draggable: false,
+    style: {
+      width: dw,
+      height: dh,
+      display: "block",
+      userSelect: "none"
+    }
+  }), React.createElement("div", {
+    "data-croprect": true,
+    onPointerDown: function onPointerDown(ev) {
+      return down("move", ev);
+    },
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: up,
+    style: {
+      position: "absolute",
+      left: px,
+      top: py,
+      width: pw,
+      height: ph,
+      border: "2px solid " + T.green,
+      boxShadow: "0 0 0 9999px rgba(0,0,0,0.6)",
+      cursor: "move",
+      touchAction: "none",
+      boxSizing: "border-box"
+    }
+  }), hs("tl", px, py, "nwse-resize"), hs("tr", px + pw, py, "nesw-resize"), hs("bl", px, py + ph, "nesw-resize"), hs("br", px + pw, py + ph, "nwse-resize"), hs("t", px + pw / 2, py, "ns-resize"), hs("b", px + pw / 2, py + ph, "ns-resize"), hs("l", px, py + ph / 2, "ew-resize"), hs("r", px + pw, py + ph / 2, "ew-resize")), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      width: "100%",
+      maxWidth: 520
+    }
+  }, React.createElement(Btn, {
+    onClick: onClose,
+    style: {
+      flex: 1
+    }
+  }, "Cancel"), React.createElement(Btn, {
+    "data-croprot": true,
+    onClick: rotate,
+    style: {
+      flex: 1
+    }
+  }, "Rotate"), React.createElement(Btn, {
+    onClick: function onClick() {
+      return setR({
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1
+      });
+    },
+    style: {
+      flex: 1
+    }
+  }, "Whole photo"), React.createElement(Btn, {
+    "data-cropok": true,
+    kind: "primary",
+    onClick: apply,
+    style: {
+      flex: 1.3
+    }
+  }, "Use crop")));
+}
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -9681,10 +10010,14 @@ function ExpenseEditor(_ref) {
     _useState12 = _slicedToArray(_useState11, 2),
     pics = _useState12[0],
     setPics = _useState12[1];
-  var _useState13 = useState(true),
+  var _useState13 = useState(false),
     _useState14 = _slicedToArray(_useState13, 2),
-    useCrop = _useState14[0],
-    setUseCrop = _useState14[1];
+    cropOpen = _useState14[0],
+    setCropOpen = _useState14[1];
+  var _useState15 = useState(true),
+    _useState16 = _slicedToArray(_useState15, 2),
+    useCrop = _useState16[0],
+    setUseCrop = _useState16[1];
   var store = function () {
     var _store = _asyncToGenerator(_regenerator().m(function _callee(data) {
       var url;
@@ -10055,14 +10388,22 @@ function ExpenseEditor(_ref) {
       gap: 8,
       marginTop: 8
     }
-  }, pics && React.createElement(Btn, {
-    onClick: toggleCrop,
-    disabled: busy || !pics.crop,
+  }, React.createElement(Btn, {
+    "data-cropbtn": true,
+    onClick: function onClick() {
+      return setCropOpen(true);
+    },
+    disabled: busy,
     style: {
-      flex: 1,
-      opacity: pics.crop ? 1 : 0.5
+      flex: 1
     }
-  }, !pics.crop ? "No edges found" : useCrop ? "Auto-cropped · use full photo" : "Full photo · auto-crop"), React.createElement(Btn, {
+  }, "Crop"), pics && pics.crop && React.createElement(Btn, {
+    onClick: toggleCrop,
+    disabled: busy,
+    style: {
+      flex: 1
+    }
+  }, useCrop ? "Use full photo" : "Use cropped"), React.createElement(Btn, {
     kind: "danger",
     onClick: function onClick() {
       set("receipt", null);
@@ -10096,7 +10437,24 @@ function ExpenseEditor(_ref) {
     onChange: function onChange(ev) {
       return pick(ev.target.files[0]);
     }
-  }))), !e.isNew && React.createElement(Btn, {
+  }))), cropOpen && React.createElement(ReceiptCropper, {
+    src: pics ? pics.orig : f.receipt,
+    onClose: function onClose() {
+      return setCropOpen(false);
+    },
+    onDone: function onDone(d, o) {
+      setCropOpen(false);
+      setPics({
+        orig: o,
+        crop: d
+      });
+      setUseCrop(true);
+      setBusy(true);
+      store(d).then(function () {
+        return setBusy(false);
+      });
+    }
+  }), !e.isNew && React.createElement(Btn, {
     kind: "danger",
     onClick: onDelete,
     style: {
