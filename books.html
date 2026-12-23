@@ -2588,9 +2588,8 @@ function bkPop() {
     top.close();
     return;
   }
-  if (BK.tab !== "dash" && BK.goDash) {
+  if (BK.goDash && BK.goDash()) {
     bkPush();
-    BK.goDash();
     return;
   }
   if (BK.armed) {
@@ -4306,7 +4305,9 @@ function InvoiceList(_ref) {
   }).filter(function (r) {
     return (f === "Archived" ? isArch(r.i) : !isArch(r.i) && (f === "All" || (f === "Follow-up" ? needsChase(r) : f === "Partial" ? r.s !== "Draft" && r.c.paid > 0 && r.c.balance > 0.005 : r.s === f))) && (!q || (custName(r.i.customerId) + r.i.number).toLowerCase().includes(q.toLowerCase()));
   }).sort(function (a, b) {
-    return (ord === "old" ? -1 : 1) * ((b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id);
+    return (ord === "old" ? -1 : 1) * (String(b.i.number || "").localeCompare(String(a.i.number || ""), undefined, {
+      numeric: true
+    }) || (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id);
   });
   var total = r2(rows.reduce(function (s, r) {
     return s + r.c.total;
@@ -7870,7 +7871,9 @@ function CustomerEditor(_ref) {
   })), invoices.filter(function (i) {
     return iShow === "All" || statusOf(i) === iShow;
   }).slice().sort(function (a, b) {
-    return (iOrd === "old" ? -1 : 1) * ((b.issueDate || "").localeCompare(a.issueDate || "") || b.id - a.id);
+    return (iOrd === "old" ? -1 : 1) * (String(b.number || "").localeCompare(String(a.number || ""), undefined, {
+      numeric: true
+    }) || (b.issueDate || "").localeCompare(a.issueDate || "") || b.id - a.id);
   }).map(function (i) {
     return React.createElement("div", {
       key: i.id,
@@ -9056,6 +9059,7 @@ function ReceiptViewer(_ref) {
   var src = _ref.src,
     title = _ref.title,
     onClose = _ref.onClose;
+  useBackClose(onClose);
   var _useState = useState(0),
     _useState2 = _slicedToArray(_useState, 2),
     z = _useState2[0],
@@ -15440,11 +15444,37 @@ function App() {
     if (unlocked) loadAll();
   }, [unlocked, loadAll]);
   BK.tab = tab;
+  var tabHist = useRef([]);
+  var tabLast = useRef(tab);
+  var tabSkip = useRef(false);
+  useEffect(function () {
+    if (tabSkip.current) {
+      tabSkip.current = false;
+      tabLast.current = tab;
+      return;
+    }
+    if (tabLast.current !== tab) {
+      tabHist.current.push(tabLast.current);
+      if (tabHist.current.length > 20) tabHist.current.shift();
+      tabLast.current = tab;
+    }
+  }, [tab]);
   useEffect(function () {
     if (!unlocked) return;
     BK.goDash = function () {
-      setInvStart("");
-      setTab("dash");
+      var p = tabHist.current.pop();
+      if (p) {
+        tabSkip.current = true;
+        setInvStart("");
+        setTab(p);
+        return true;
+      }
+      if (BK.tab !== "dash") {
+        setInvStart("");
+        setTab("dash");
+        return true;
+      }
+      return false;
     };
     BK.toast = setTopMsg;
     bkInstall();
