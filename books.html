@@ -2035,12 +2035,12 @@ function makeInvoicePdf({ inv, cust, s, c }) {
   const lk = INV_LOGO[st.logo];
   if (lk) {
     try {
-      doc.addImage(LOGO_URL, "PNG", 98, 75, 114 * lk * 319 / 360, 114 * lk);
+      doc.addImage(LOGO_URL, "PNG", M, 48, 114 * lk * 319 / 360, 114 * lk);
     } catch (e) {
     }
   }
   const addr = [s.businessName, s.phone].concat(String(s.address || "").split("\n"));
-  addr.filter(Boolean).forEach((l, i) => t(l, R, 62 + i * 14 * SZ, { align: "right", bold: st.bName && i === 0 && l === s.businessName }));
+  addr.filter(Boolean).forEach((l, i) => t(l, R, 79 + i * 14 * SZ, { align: "right", bold: st.bName && i === 0 && l === s.businessName }));
   let y = 252;
   t("Billed To", M, y, { color: G });
   lines(billToLines(cust, inv.hideContact).flatMap((l) => String(l).split("\n")).flatMap((l) => {
@@ -2048,15 +2048,15 @@ function makeInvoicePdf({ inv, cust, s, c }) {
     const a = addrSplit(l);
     return (a[1] ? a : [l]).flatMap((x) => doc.splitTextToSize(x, 148));
   }), M, y + 14, {});
-  t("Date of Issue", 210, y, { color: G });
-  t(mdy(inv.issueDate), 210, y + 14);
-  t("Due Date", 210, y + 39, { color: G });
-  t(mdy(inv.dueDate), 210, y + 53);
-  t("Invoice Number", 322, y, { color: G });
-  t(inv.number.replace("-", " - "), 322, y + 14);
+  t("Date of Issue", 232, y, { color: G });
+  t(mdy(inv.issueDate), 232, y + 14);
+  t("Due Date", 232, y + 39, { color: G });
+  t(mdy(inv.dueDate), 232, y + 53);
+  t("Invoice Number", 334, y, { color: G });
+  t(inv.number.replace("-", " - "), 334, y + 14);
   if (inv.reference) {
-    t("Reference", 322, y + 39, { color: G });
-    t(inv.reference, 322, y + 53, { maxWidth: 120 });
+    t("Reference", 334, y + 39, { color: G });
+    t(inv.reference, 334, y + 53, { maxWidth: 112 });
   }
   t("Amount Due (CAD)", R, y, { color: G, align: "right" });
   t(money(c.balance), R, y + 27, { size: 27, align: "right", tb: true });
@@ -2168,7 +2168,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "7";
+var BOOKS_BUILD = "8";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
