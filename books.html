@@ -2198,11 +2198,12 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
+var BOOKS_BUILD = "5";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
   (invoices || []).forEach(function (i) {
-    var m = /^(\d{2})-(\d+)$/.exec(String(i && i.number || "").trim());
+    var m = /(\d{2})\s*[-–]\s*(\d+)\s*$/.exec(String(i && i.number || "").trim());
     if (m && m[1] === y) mx = Math.max(mx, parseInt(m[2], 10));
   });
   return "".concat(y, "-").concat(String(Math.max(effNext(s, dateStr), mx + 1)).padStart(3, "0"));
@@ -14786,7 +14787,14 @@ function Settings(_ref) {
     onChange: function onChange(e) {
       return set("footer", e.target.value);
     }
-  }), React.createElement(Btn, {
+  }), React.createElement("div", {
+    "data-bkbuild": true,
+    style: {
+      fontSize: 11,
+      color: T.faint,
+      margin: "2px 0 10px"
+    }
+  }, "Books build ", BOOKS_BUILD), React.createElement(Btn, {
     kind: "primary",
     onClick: function onClick() {
       if (f.accountantPin && f.accountantPin === getPin()) {
