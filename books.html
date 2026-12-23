@@ -2016,9 +2016,10 @@ ${intro ? `<div style="margin-bottom:22px;line-height:1.5">${br(intro)}</div>` :
 <div style="margin-top:28px;font-size:${fs(13)}px;line-height:1.5"><div style="color:${g};${bd(st.bLabels)}">Notes</div>${inv.notes ? `<p style="margin:4px 0 10px">${br(inv.notes)}</p>` : ""}${s.paymentInfo ? `<p style="margin:4px 0 10px">${br(s.paymentInfo)}</p>` : ""}${s.hstNumber ? `<p style="margin:4px 0">HST# ${esc(s.hstNumber)}</p>` : ""}</div>
 </div>`;
 }
-function makeInvoicePdf({ inv, cust, s, c }) {
+function makeInvoicePdf({ inv, cust, s, c, rec }) {
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "pt", format: "letter", compress: true });
+  let doc = new jsPDF({ unit: "pt", format: "letter", compress: true });
+  if (rec) doc = rec(doc);
   const st = invStyleOf(s), SZ = INV_SIZE[st.size] || 1, FONT = st.font || "helvetica";
   const W = 612, M = 50, R = W - M, G = hexRgb(st.accent), K = [0, 0, 0];
   const mdy = (d) => d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
@@ -2143,6 +2144,68 @@ function makeInvoicePdf({ inv, cust, s, c }) {
   }
   return doc;
 }
+function recordingDoc(real, ops) {
+  const cur = { font: "helvetica", style: "normal", size: 12, color: [0, 0, 0], draw: [0, 0, 0], lw: 1 };
+  let page = 0;
+  return {
+    setFont(f, sy) {
+      cur.font = f;
+      cur.style = sy || "normal";
+      real.setFont(f, sy);
+    },
+    setFontSize(n) {
+      cur.size = n;
+      real.setFontSize(n);
+    },
+    setTextColor(r, g, b) {
+      cur.color = [r, g, b];
+      real.setTextColor(r, g, b);
+    },
+    setDrawColor(r, g, b) {
+      cur.draw = [r, g, b];
+      real.setDrawColor(r, g, b);
+    },
+    setLineWidth(w) {
+      cur.lw = w;
+      real.setLineWidth(w);
+    },
+    getTextWidth(t) {
+      return real.getTextWidth(t);
+    },
+    splitTextToSize(t, w) {
+      return real.splitTextToSize(t, w);
+    },
+    text(t, x, y, o) {
+      o = o || {};
+      const lines = o.maxWidth ? real.splitTextToSize(String(t), o.maxWidth) : [String(t)];
+      lines.forEach((ln, i) => ops.push({ k: "t", p: page, t: ln, x, y: y + i * cur.size * 1.15, a: o.align || "left", f: cur.font, s: cur.style, z: cur.size, c: cur.color.slice() }));
+      real.text(t, x, y, o);
+    },
+    line(x1, y1, x2, y2) {
+      ops.push({ k: "l", p: page, x1, y1, x2, y2, c: cur.draw.slice(), w: cur.lw });
+      real.line(x1, y1, x2, y2);
+    },
+    addImage(u, fmt, x, y, w, h) {
+      ops.push({ k: "i", p: page, u, x, y, w, h });
+      real.addImage(u, fmt, x, y, w, h);
+    },
+    addPage() {
+      page++;
+      real.addPage();
+    }
+  };
+}
+function invoicePreviewHtml(a) {
+  const ops = [];
+  makeInvoicePdf({ ...a, rec: (real) => recordingDoc(real, ops) });
+  const n = ops.reduce((m, o) => Math.max(m, o.p), 0) + 1, rgb = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+  let out = "";
+  for (let pg = 0; pg < n; pg++) {
+    const body = ops.filter((o) => o.p === pg).map((o) => o.k === "t" ? `<text x="${o.x}" y="${o.y}" font-family="${CSS_FONT[o.f] || CSS_FONT.helvetica}" font-size="${o.z}" font-weight="${o.s === "bold" ? 700 : 400}" fill="${rgb(o.c)}" text-anchor="${o.a === "right" ? "end" : o.a === "center" ? "middle" : "start"}" xml:space="preserve">${esc(o.t)}</text>` : o.k === "l" ? `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="${rgb(o.c)}" stroke-width="${o.w}"/>` : `<image href="${o.u}" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"/>`).join("");
+    out += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" style="display:block;width:100%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25);margin-bottom:12px">${body}</svg>`;
+  }
+  return out;
+}
 function invoicePdfBase64(a) {
   var d = makeInvoicePdf(a).output("datauristring");
   return d.slice(d.indexOf("base64,") + 7);
@@ -2176,7 +2239,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "9";
+var BOOKS_BUILD = "10";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -6125,25 +6188,10 @@ function ActionMenu({ items }) {
     it.onClick();
   }, style: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "13px 14px", border: "none", borderTop: n ? `1px solid ${T.line}` : "none", background: "transparent", color: it.kind === "danger" ? T.red : T.text, fontSize: 15, fontWeight: 600, fontFamily: "inherit", textAlign: "left", cursor: "pointer" } }, it.icon ? React.createElement(Ico, { n: it.icon, size: 16 }) : React.createElement("span", { style: { width: 16 } }), it.label))));
 }
-function PagePreview({ children }) {
-  const ref = React.useRef(null);
-  const [fit, setFit] = useState({ k: 1, h: 900 });
-  useEffect(() => {
-    const go = () => {
-      const el = ref.current;
-      if (!el || !el.parentNode) return;
-      const k = Math.min(1, el.parentNode.clientWidth / 680);
-      setFit({ k, h: el.scrollHeight * k });
-    };
-    go();
-    const t = setTimeout(go, 150);
-    window.addEventListener("resize", go);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("resize", go);
-    };
-  }, []);
-  return React.createElement("div", { style: { height: fit.h, overflow: "hidden", background: "#d9dbdd", borderRadius: 8 } }, React.createElement("div", { ref, style: { width: 680, transform: `scale(${fit.k})`, transformOrigin: "top left", background: "#fff", minHeight: 880 } }, children));
+function InvoicePagePreview({ args }) {
+  const [z, setZ] = useState(1);
+  const html = invoicePreviewHtml(args);
+  return React.createElement("div", null, React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "center", marginBottom: 10 } }, React.createElement(Btn, { onClick: () => setZ(z === 1 ? 2.2 : 1) }, z === 1 ? "Zoom in" : "Fit to screen"), React.createElement("span", { style: { fontSize: 12, color: T.dim } }, "Same layout as the PDF")), React.createElement("div", { style: { overflowX: "auto", background: "#d9dbdd", borderRadius: 8, padding: 8 } }, React.createElement("div", { style: { width: z * 100 + "%" }, dangerouslySetInnerHTML: { __html: html } })));
 }
 function InvoiceSheet({ s, cust, inv, c }) {
   const ist = invStyleOf(s), isz = INV_SIZE[ist.size], ifm = CSS_FONT[ist.font], ilg = INV_LOGO[ist.logo];
@@ -6183,7 +6231,7 @@ function InvoiceView({ data, inv, ro, onRecurring, onEdit, onUpdate, onDelete, o
     !ro && { label: "Make recurring", onClick: onRecurring },
     !ro && inv.status !== "Draft" && { label: "Back to draft", onClick: () => onUpdate({ ...inv, status: "Draft" }) },
     !ro && { label: "Delete", icon: "trash", kind: "danger", onClick: () => setDel(true) }
-  ] }), prev && React.createElement(Sheet, { title: "Preview", onClose: () => setPrev(false), wide: true }, React.createElement(PagePreview, null, React.createElement(InvoiceSheet, { s, cust, inv, c }))), React.createElement(InvoiceSheet, { s, cust, inv, c }), (inv.payments || []).length > 0 && React.createElement("div", { style: { marginTop: 18 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 } }, "Payments"), inv.payments.map((p) => React.createElement("div", { key: p.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: T.card2, border: `1px solid ${T.line}`, borderRadius: 8, padding: "10px 12px", marginBottom: 6 } }, React.createElement("div", null, React.createElement("div", { style: { color: T.text, fontWeight: 700 } }, money(p.amount)), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, fmtDate(p.date), " \xB7 ", p.method, p.note ? ` \xB7 ${p.note}` : "")), !ro && React.createElement("button", { onClick: () => onUpdate({ ...inv, payments: inv.payments.filter((x) => x.id !== p.id) }), "aria-label": "Delete payment", style: { background: "none", border: "none", color: T.faint, cursor: "pointer", padding: 6 } }, React.createElement(Ico, { n: "trash", size: 16 }))))), em && React.createElement(EmailSheet, { inv, cust, s, c, kind: em, onClose: () => setEm(null), onSent: sent }), pay && React.createElement(PaymentSheet, { inv, onClose: () => setPay(false), onSave: (p) => {
+  ] }), prev && React.createElement(Sheet, { title: "Preview", onClose: () => setPrev(false), wide: true }, React.createElement(InvoicePagePreview, { args: { inv, cust, s, c } })), React.createElement(InvoiceSheet, { s, cust, inv, c }), (inv.payments || []).length > 0 && React.createElement("div", { style: { marginTop: 18 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 } }, "Payments"), inv.payments.map((p) => React.createElement("div", { key: p.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: T.card2, border: `1px solid ${T.line}`, borderRadius: 8, padding: "10px 12px", marginBottom: 6 } }, React.createElement("div", null, React.createElement("div", { style: { color: T.text, fontWeight: 700 } }, money(p.amount)), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, fmtDate(p.date), " \xB7 ", p.method, p.note ? ` \xB7 ${p.note}` : "")), !ro && React.createElement("button", { onClick: () => onUpdate({ ...inv, payments: inv.payments.filter((x) => x.id !== p.id) }), "aria-label": "Delete payment", style: { background: "none", border: "none", color: T.faint, cursor: "pointer", padding: 6 } }, React.createElement(Ico, { n: "trash", size: 16 }))))), em && React.createElement(EmailSheet, { inv, cust, s, c, kind: em, onClose: () => setEm(null), onSent: sent }), pay && React.createElement(PaymentSheet, { inv, onClose: () => setPay(false), onSave: (p) => {
     onUpdate({ ...inv, payments: [...inv.payments || [], p] });
     setPay(false);
   } }), del && React.createElement(Confirm, { msg: `Delete invoice ${inv.number}? This also removes its payments.`, onNo: () => setDel(false), onYes: () => {
