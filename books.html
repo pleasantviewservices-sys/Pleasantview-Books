@@ -1951,206 +1951,176 @@ var esc = function esc(x) {
     }[ch];
   });
 };
-function invoiceEmailHtml(_ref) {
-  var inv = _ref.inv,
-    cust = _ref.cust,
-    s = _ref.s,
-    c = _ref.c,
-    intro = _ref.intro;
-  var g = "#2e7d4f",
-    mdy = function mdy(d) {
-      return d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
-    },
-    br = function br(t) {
-      return esc(t).replace(/\n/g, "<br>");
+const INV_STYLE_DEFAULT = { font: "helvetica", size: "M", accent: "#2e7d4f", bName: false, bLabels: false, bDesc: false, bTotals: false, logo: "M" };
+const invStyleOf = (s) => Object.assign({}, INV_STYLE_DEFAULT, s && s.invStyle || {});
+const INV_SIZE = { S: 0.9, M: 1, L: 1.12 };
+const INV_LOGO = { H: 0, S: 0.7, M: 1, L: 1.3 };
+const CSS_FONT = { helvetica: "Arial,Helvetica,sans-serif", times: "'Times New Roman',Times,serif", courier: "'Courier New',Courier,monospace" };
+const hexRgb = (h) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || "");
+  const n = m ? parseInt(m[1], 16) : 3046735;
+  return [n >> 16 & 255, n >> 8 & 255, n & 255];
+};
+const richParts = (txt) => String(txt == null ? "" : txt).split(/(\*[^*\n]+\*)/).filter((x) => x !== "").map((p) => /^\*[^*\n]+\*$/.test(p) ? { t: p.slice(1, -1), b: true } : { t: p, b: false });
+const richHtml = (txt) => richParts(txt).map((p) => {
+  const h = esc(p.t).replace(/\n/g, "<br>");
+  return p.b ? "<b>" + h + "</b>" : h;
+}).join("");
+function wrapRich(doc, text, maxW, font, size, baseBold) {
+  const out = [];
+  String(text).split("\n").forEach((par) => {
+    let cur = [], w = 0;
+    const trim = () => {
+      while (cur.length && /^\s+$/.test(cur[cur.length - 1].t)) cur.pop();
     };
-  var rows = inv.lines.filter(function (l) {
-    return l.desc || l.rate;
-  }).map(function (l) {
-    return "<tr><td style=\"padding:10px 8px 10px 0;border-bottom:1px solid #ddd;vertical-align:top\">".concat(esc(l.desc).replace(/\n/g, "<br>"), "</td><td align=\"right\" style=\"padding:10px 0;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money(parseFloat(l.rate) || 0)).concat(inv.taxOn ? '<br><span style="font-size:11px">+HST</span>' : "", "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(esc(l.qty), "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), "</td></tr>");
-  }).join("");
-  var tot = function tot(label, val) {
-    var extra = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : "";
-    return "<tr><td align=\"right\" style=\"padding:3px 18px 3px 0;".concat(extra, "\">").concat(label, "</td><td align=\"right\" style=\"padding:3px 0;width:90px;").concat(extra, "\">").concat(val, "</td></tr>");
-  };
-  return "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191c;max-width:620px;margin:0 auto;padding:8px\">\n".concat(intro ? "<div style=\"margin-bottom:22px;line-height:1.5\">".concat(br(intro), "</div>") : "", "\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"padding:10px 0 0 40px\"><img src=\"cid:logo\" alt=\"\" height=\"110\" style=\"height:110px;display:block\"></td><td align=\"right\" style=\"font-size:13px;line-height:1.5\">").concat(br([s.businessName, s.phone, s.address].filter(Boolean).join("\n")), "</td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:60px 0 18px;font-size:13px;line-height:1.5\"><tr valign=\"top\">\n<td width=\"30%\"><div style=\"color:").concat(g, "\">Billed To</div>").concat(br(billToLines(cust, inv.hideContact).join("\n")), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Date of Issue</div>").concat(mdy(inv.issueDate), "<div style=\"color:").concat(g, ";margin-top:8px\">Due Date</div>").concat(mdy(inv.dueDate), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Invoice Number</div>").concat(esc(inv.number.replace("-", " - "))).concat(inv.reference ? "<div style=\"color:".concat(g, ";margin-top:8px\">Reference</div>").concat(esc(inv.reference)) : "", "</td>\n<td align=\"right\"><div style=\"color:").concat(g, "\">Amount Due (CAD)</div><div style=\"font-size:26px\">").concat(money(c.balance), "</div></td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-top:3px solid ").concat(g, ";font-size:13px\"><tr style=\"color:").concat(g, "\"><td style=\"padding:10px 0\">Description</td><td align=\"right\">Rate</td><td align=\"right\" style=\"padding-left:14px\">Qty</td><td align=\"right\" style=\"padding-left:14px\">Line Total</td></tr>").concat(rows, "</table>\n<table align=\"right\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:16px;font-size:13px\">").concat(tot("Subtotal", money(c.subtotal).replace("$", ""))).concat(c.disc > 0 ? tot("Discount", "-" + money(c.disc).replace("$", "")) : "").concat(inv.taxOn ? tot("HST (".concat(esc(inv.taxRate), "%)"), money(c.tax).replace("$", "")) : "").concat(tot("Total", money(c.total).replace("$", ""), "border-top:1px solid #ccc;padding-top:8px")).concat(tot("Amount Paid", money(c.paid).replace("$", ""))).concat(tot("Amount Due (CAD)", money(c.balance), "color:".concat(g, ";border-top:3px double #ccc;padding-top:8px")), "</table>\n<div style=\"clear:both\"></div>\n<div style=\"margin-top:28px;font-size:13px;line-height:1.5\"><div style=\"color:").concat(g, "\">Notes</div>").concat(inv.notes ? "<p style=\"margin:4px 0 10px\">".concat(br(inv.notes), "</p>") : "").concat(s.paymentInfo ? "<p style=\"margin:4px 0 10px\">".concat(br(s.paymentInfo), "</p>") : "").concat(s.hstNumber ? "<p style=\"margin:4px 0\">HST# ".concat(esc(s.hstNumber), "</p>") : "", "</div>\n</div>");
+    richParts(par).forEach((p) => {
+      const bold = p.b || baseBold;
+      doc.setFont(font, bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      const sp = doc.getTextWidth(" ");
+      p.t.split(/(\s+)/).forEach((tok) => {
+        if (tok === "") return;
+        const isSp = /^\s+$/.test(tok), tw = isSp ? sp * tok.length : doc.getTextWidth(tok);
+        if (!isSp && w + tw > maxW && cur.length) {
+          trim();
+          out.push(cur);
+          cur = [];
+          w = 0;
+        }
+        if (isSp && !cur.length) return;
+        cur.push({ t: tok, b: bold, wd: tw });
+        w += tw;
+      });
+    });
+    trim();
+    out.push(cur);
+  });
+  return out;
 }
-
-// ── PDF (real text, built in the browser with jsPDF) ─────────────────────────
-function makeInvoicePdf(_ref) {
-  var inv = _ref.inv,
-    cust = _ref.cust,
-    s = _ref.s,
-    c = _ref.c;
-  var jsPDF = window.jspdf.jsPDF;
-  var doc = new jsPDF({
-    unit: "pt",
-    format: "letter",
-    compress: true
-  });
-  var W = 612,
-    M = 50,
-    R = W - M,
-    G = [46, 125, 79],
-    K = [0, 0, 0];
-  var mdy = function mdy(d) {
-    return d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
-  };
-  var t = function t(txt, x, y) {
-    var o = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
-    doc.setFont("helvetica", o.bold ? "bold" : "normal");
-    doc.setFontSize(o.size || 10.5);
-    var col = o.color || K;
+function invoiceEmailHtml({ inv, cust, s, c, intro }) {
+  const st = invStyleOf(s), g = st.accent, ff = CSS_FONT[st.font], fs = (n) => Math.round(n * INV_SIZE[st.size] * 10) / 10, bd = (x) => x ? "font-weight:700;" : "", lg = INV_LOGO[st.logo], mdy = (d) => d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "", br = (t) => esc(t).replace(/\n/g, "<br>");
+  const rows = inv.lines.filter((l) => l.desc || l.rate).map((l) => `<tr><td style="padding:10px 8px 10px 0;border-bottom:1px solid #ddd;vertical-align:top;${bd(st.bDesc)}">${richHtml(l.desc)}</td><td align="right" style="padding:10px 0;border-bottom:1px solid #ddd;vertical-align:top">${money(parseFloat(l.rate) || 0)}${inv.taxOn ? '<br><span style="font-size:11px">+HST</span>' : ""}</td><td align="right" style="padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top">${esc(l.qty)}</td><td align="right" style="padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top">${money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0))}</td></tr>`).join("");
+  const tot = (label, val, extra = "") => `<tr><td align="right" style="padding:3px 18px 3px 0;${extra}">${label}</td><td align="right" style="padding:3px 0;width:90px;${extra}">${val}</td></tr>`;
+  return `<div style="font-family:${ff};font-size:${fs(14)}px;color:#16191c;max-width:620px;margin:0 auto;padding:8px">
+${intro ? `<div style="margin-bottom:22px;line-height:1.5">${br(intro)}</div>` : ""}
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:10px 0 0 40px">${lg ? `<img src="cid:logo" alt="" height="${Math.round(110 * lg)}" style="height:${Math.round(110 * lg)}px;display:block">` : ""}</td><td align="right" style="font-size:${fs(13)}px;line-height:1.5">${st.bName && s.businessName ? "<b>" + esc(s.businessName) + "</b><br>" + br([s.phone, s.address].filter(Boolean).join("\n")) : br([s.businessName, s.phone, s.address].filter(Boolean).join("\n"))}</td></tr></table>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:60px 0 18px;font-size:${fs(13)}px;line-height:1.5"><tr valign="top">
+<td width="30%"><div style="color:${g};${bd(st.bLabels)}">Billed To</div>${br(billToLines(cust, inv.hideContact).join("\n"))}</td>
+<td width="25%"><div style="color:${g};${bd(st.bLabels)}">Date of Issue</div>${mdy(inv.issueDate)}<div style="color:${g};${bd(st.bLabels)};margin-top:8px">Due Date</div>${mdy(inv.dueDate)}</td>
+<td width="25%"><div style="color:${g};${bd(st.bLabels)}">Invoice Number</div>${esc(inv.number.replace("-", " - "))}${inv.reference ? `<div style="color:${g};${bd(st.bLabels)};margin-top:8px">Reference</div>${esc(inv.reference)}` : ""}</td>
+<td align="right"><div style="color:${g};${bd(st.bLabels)}">Amount Due (CAD)</div><div style="font-size:${fs(26)}px;${bd(st.bTotals)}">${money(c.balance)}</div></td></tr></table>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-top:3px solid ${g};font-size:${fs(13)}px"><tr style="color:${g};${bd(st.bLabels)}"><td style="padding:10px 0">Description</td><td align="right">Rate</td><td align="right" style="padding-left:14px">Qty</td><td align="right" style="padding-left:14px">Line Total</td></tr>${rows}</table>
+<table align="right" cellpadding="0" cellspacing="0" style="margin-top:16px;font-size:${fs(13)}px">${tot("Subtotal", money(c.subtotal).replace("$", ""))}${c.disc > 0 ? tot("Discount", "-" + money(c.disc).replace("$", "")) : ""}${inv.taxOn ? tot(`HST (${esc(inv.taxRate)}%)`, money(c.tax).replace("$", "")) : ""}${tot("Total", money(c.total).replace("$", ""), "border-top:1px solid #ccc;padding-top:8px;" + bd(st.bTotals))}${tot("Amount Paid", money(c.paid).replace("$", ""))}${tot("Amount Due (CAD)", money(c.balance), `color:${g};border-top:3px double #ccc;padding-top:8px;${bd(st.bTotals)}`)}</table>
+<div style="clear:both"></div>
+<div style="margin-top:28px;font-size:${fs(13)}px;line-height:1.5"><div style="color:${g};${bd(st.bLabels)}">Notes</div>${inv.notes ? `<p style="margin:4px 0 10px">${br(inv.notes)}</p>` : ""}${s.paymentInfo ? `<p style="margin:4px 0 10px">${br(s.paymentInfo)}</p>` : ""}${s.hstNumber ? `<p style="margin:4px 0">HST# ${esc(s.hstNumber)}</p>` : ""}</div>
+</div>`;
+}
+function makeInvoicePdf({ inv, cust, s, c }) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "letter", compress: true });
+  const st = invStyleOf(s), SZ = INV_SIZE[st.size] || 1, FONT = st.font || "helvetica";
+  const W = 612, M = 50, R = W - M, G = hexRgb(st.accent), K = [0, 0, 0];
+  const mdy = (d) => d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
+  const t = (txt, x, y2, o = {}) => {
+    doc.setFont(FONT, o.bold || o.color === G && !o.tb && st.bLabels || o.tb && st.bTotals ? "bold" : "normal");
+    doc.setFontSize((o.size || 10.5) * SZ);
+    const col = o.color || K;
     doc.setTextColor(col[0], col[1], col[2]);
-    doc.text(String(txt), x, y, {
-      align: o.align || "left",
-      maxWidth: o.maxWidth
-    });
+    doc.text(String(txt), x, y2, { align: o.align || "left", maxWidth: o.maxWidth });
   };
-  var lines = function lines(arr, x, y) {
-    var o = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
-    arr.filter(Boolean).forEach(function (l, i) {
-      return t(l, x, y + i * 14, o);
-    });
-    return y + arr.filter(Boolean).length * 14;
+  const lines = (arr, x, y2, o = {}) => {
+    arr.filter(Boolean).forEach((l, i) => t(l, x, y2 + i * 14, o));
+    return y2 + arr.filter(Boolean).length * 14;
   };
-  try {
-    doc.addImage(LOGO_URL, "PNG", 98, 75, 114 * 319 / 360, 114);
-  } catch (_unused) {}
-  var addr = [s.businessName, s.phone].concat(String(s.address || "").split("\n"));
-  lines(addr, R, 62, {
-    align: "right"
-  });
-  var y = 252;
-  t("Billed To", M, y, {
-    color: G
-  });
-  lines(billToLines(cust, inv.hideContact).flatMap(function (l) {
-    return String(l).split("\n");
-  }).flatMap(function (l) {
+  const lk = INV_LOGO[st.logo];
+  if (lk) {
+    try {
+      doc.addImage(LOGO_URL, "PNG", 98, 75, 114 * lk * 319 / 360, 114 * lk);
+    } catch (e) {
+    }
+  }
+  const addr = [s.businessName, s.phone].concat(String(s.address || "").split("\n"));
+  addr.filter(Boolean).forEach((l, i) => t(l, R, 62 + i * 14 * SZ, { align: "right", bold: st.bName && i === 0 && l === s.businessName }));
+  let y = 252;
+  t("Billed To", M, y, { color: G });
+  lines(billToLines(cust, inv.hideContact).flatMap((l) => String(l).split("\n")).flatMap((l) => {
     if (doc.getTextWidth(l) <= 148) return [l];
-    var a = addrSplit(l);
-    return (a[1] ? a : [l]).flatMap(function (x) {
-      return doc.splitTextToSize(x, 148);
-    });
+    const a = addrSplit(l);
+    return (a[1] ? a : [l]).flatMap((x) => doc.splitTextToSize(x, 148));
   }), M, y + 14, {});
-  t("Date of Issue", 210, y, {
-    color: G
-  });
+  t("Date of Issue", 210, y, { color: G });
   t(mdy(inv.issueDate), 210, y + 14);
-  t("Due Date", 210, y + 39, {
-    color: G
-  });
+  t("Due Date", 210, y + 39, { color: G });
   t(mdy(inv.dueDate), 210, y + 53);
-  t("Invoice Number", 322, y, {
-    color: G
-  });
+  t("Invoice Number", 322, y, { color: G });
   t(inv.number.replace("-", " - "), 322, y + 14);
   if (inv.reference) {
-    t("Reference", 322, y + 39, {
-      color: G
-    });
-    t(inv.reference, 322, y + 53, {
-      maxWidth: 120
-    });
+    t("Reference", 322, y + 39, { color: G });
+    t(inv.reference, 322, y + 53, { maxWidth: 120 });
   }
-  t("Amount Due (CAD)", R, y, {
-    color: G,
-    align: "right"
-  });
-  t(money(c.balance), R, y + 27, {
-    size: 27,
-    align: "right"
-  });
-  var top = y + 95;
+  t("Amount Due (CAD)", R, y, { color: G, align: "right" });
+  t(money(c.balance), R, y + 27, { size: 27, align: "right", tb: true });
+  const top = y + 95;
   doc.setDrawColor(G[0], G[1], G[2]);
   doc.setLineWidth(2.5);
   doc.line(M, top, R, top);
   y = top + 19.5;
-  t("Description", M, y, {
-    color: G
-  });
-  t("Rate", 411, y, {
-    color: G,
-    align: "right"
-  });
-  t("Qty", 486, y, {
-    color: G,
-    align: "right"
-  });
-  t("Line Total", R, y, {
-    color: G,
-    align: "right"
-  });
+  t("Description", M, y, { color: G });
+  t("Rate", 411, y, { color: G, align: "right" });
+  t("Qty", 486, y, { color: G, align: "right" });
+  t("Line Total", R, y, { color: G, align: "right" });
   doc.setDrawColor(210, 210, 210);
   doc.setLineWidth(0.7);
   y = top + 34.7;
-  inv.lines.filter(function (l) {
-    return l.desc || l.rate;
-  }).forEach(function (l) {
-    var d = doc.splitTextToSize(String(l.desc || ""), 290);
-    var h = Math.max(d.length * 13, inv.taxOn ? 26 : 13);
+  inv.lines.filter((l) => l.desc || l.rate).forEach((l) => {
+    const d = wrapRich(doc, String(l.desc || ""), 290, FONT, 10.5 * SZ, st.bDesc);
+    const LH = 13 * SZ;
+    const h = Math.max(d.length * LH, inv.taxOn ? 26 : LH);
     if (y + h + 140 > 760) {
       doc.addPage();
       y = 60;
     }
-    d.forEach(function (ln, i) {
-      return t(ln, M, y + 14 + i * 13);
+    d.forEach((ln, i) => {
+      let x = M;
+      ln.forEach((w) => {
+        t(w.t, x, y + 14 + i * LH, { bold: w.b });
+        x += w.wd;
+      });
     });
-    t(money(parseFloat(l.rate) || 0), 411, y + 14, {
-      align: "right"
-    });
-    if (inv.taxOn) t("+HST", 411, y + 26, {
-      size: 8.5,
-      align: "right"
-    });
-    t(l.qty, 486, y + 14, {
-      align: "right"
-    });
-    t(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), R, y + 14, {
-      align: "right"
-    });
-    var ly = y + h + 10;
+    t(money(parseFloat(l.rate) || 0), 411, y + 14, { align: "right" });
+    if (inv.taxOn) t("+HST", 411, y + 26, { size: 8.5, align: "right" });
+    t(l.qty, 486, y + 14, { align: "right" });
+    t(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), R, y + 14, { align: "right" });
+    const ly = y + h + 10;
     doc.line(M, ly, R, ly);
     y = ly + 4;
   });
   y += 33;
-  var row = function row(label, val) {
-    var o = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-    t(label, 456, y, {
-      align: "right",
-      color: o.color
-    });
-    t(val, R, y, {
-      align: "right",
-      color: o.color
-    });
+  const row = (label, val, o = {}) => {
+    t(label, 456, y, { align: "right", color: o.color, tb: o.tb });
+    t(val, R, y, { align: "right", color: o.color, tb: o.tb });
     y += 17;
   };
   row("Subtotal", money(c.subtotal).replace("$", ""));
   if (c.disc > 0) row("Discount", "-" + money(c.disc).replace("$", ""));
-  if (inv.taxOn) row("HST (".concat(inv.taxRate, "%)"), money(c.tax).replace("$", ""));
+  if (inv.taxOn) row(`HST (${inv.taxRate}%)`, money(c.tax).replace("$", ""));
   doc.line(306, y - 4, R, y - 4);
   y += 12;
-  row("Total", money(c.total).replace("$", ""));
+  row("Total", money(c.total).replace("$", ""), { tb: true });
   row("Amount Paid", money(c.paid).replace("$", ""));
   doc.setDrawColor(190, 190, 190);
   doc.setLineWidth(0.8);
   doc.line(306, y - 6.4, R, y - 6.4);
   doc.line(306, y - 4.6, R, y - 4.6);
   y += 13;
-  row("Amount Due (CAD)", money(c.balance), {
-    color: G
-  });
+  row("Amount Due (CAD)", money(c.balance), { color: G, tb: true });
   y += 16;
   if (inv.notes || s.paymentInfo || s.hstNumber) {
-    t("Notes", M, y, {
-      color: G
-    });
+    t("Notes", M, y, { color: G });
     y += 13.5;
-    [inv.notes, s.paymentInfo].filter(Boolean).forEach(function (blk) {
-      String(blk).split("\n").forEach(function (ln) {
-        doc.splitTextToSize(ln || " ", R - M).forEach(function (w) {
+    [inv.notes, s.paymentInfo].filter(Boolean).forEach((blk) => {
+      String(blk).split("\n").forEach((ln) => {
+        doc.splitTextToSize(ln || " ", R - M).forEach((w) => {
           if (y > 740) {
             doc.addPage();
             y = 60;
@@ -2198,7 +2168,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "6";
+var BOOKS_BUILD = "7";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -6139,549 +6109,34 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
-function InvoiceView(_ref) {
-  var data = _ref.data,
-    inv = _ref.inv,
-    ro = _ref.ro,
-    onRecurring = _ref.onRecurring,
-    onEdit = _ref.onEdit,
-    onUpdate = _ref.onUpdate,
-    onDelete = _ref.onDelete,
-    onDuplicate = _ref.onDuplicate,
-    onClose = _ref.onClose;
-  var s = data.settings,
-    cust = data.customers.find(function (x) {
-      return x.id === inv.customerId;
-    }) || {};
-  var c = calc(inv),
-    st = statusOf(inv);
-  var _useState = useState(false),
-    _useState2 = _slicedToArray(_useState, 2),
-    pay = _useState2[0],
-    setPay = _useState2[1];
-  var _useState3 = useState(false),
-    _useState4 = _slicedToArray(_useState3, 2),
-    del = _useState4[0],
-    setDel = _useState4[1];
-  var _useState5 = useState(null),
-    _useState6 = _slicedToArray(_useState5, 2),
-    em = _useState6[0],
-    setEm = _useState6[1];
-  var _useState7 = useState(""),
-    _useState8 = _slicedToArray(_useState7, 2),
-    toast = _useState8[0],
-    setToast = _useState8[1];
-  var sent = function sent(to, kind, viaMailApp) {
+function InvoiceView({ data, inv, ro, onRecurring, onEdit, onUpdate, onDelete, onDuplicate, onClose }) {
+  const s = data.settings, cust = data.customers.find((x) => x.id === inv.customerId) || {};
+  const c = calc(inv), st = statusOf(inv);
+  const ist = invStyleOf(s), isz = INV_SIZE[ist.size], ifm = CSS_FONT[ist.font], ilg = INV_LOGO[ist.logo];
+  const [pay, setPay] = useState(false);
+  const [del, setDel] = useState(false);
+  const [em, setEm] = useState(null);
+  const [toast, setToast] = useState("");
+  const sent = (to, kind, viaMailApp) => {
     setEm(null);
-    onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
-      status: inv.status === "Draft" ? "Sent" : inv.status,
-      sentAt: inv.sentAt || new Date().toISOString(),
-      emails: [].concat(_toConsumableArray(inv.emails || []), [{
-        at: new Date().toISOString(),
-        to: to,
-        kind: kind || "invoice"
-      }])
-    }));
-    setToast(viaMailApp ? "Opened your mail app." : "Sent to ".concat(to, "."));
-    setTimeout(function () {
-      return setToast("");
-    }, 4000);
+    onUpdate({ ...inv, status: inv.status === "Draft" ? "Sent" : inv.status, sentAt: inv.sentAt || (new Date()).toISOString(), emails: [...inv.emails || [], { at: (new Date()).toISOString(), to, kind: kind || "invoice" }] });
+    setToast(viaMailApp ? "Opened your mail app." : `Sent to ${to}.`);
+    setTimeout(() => setToast(""), 4e3);
   };
-  return React.createElement(Sheet, {
-    title: inv.number,
-    onClose: onClose,
-    wide: true
-  }, React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      flexWrap: "wrap",
-      marginBottom: 14
-    }
-  }, React.createElement(Badge, {
-    s: st
-  }), inv.archived && React.createElement("span", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.amber,
-      border: "1px solid ".concat(T.amber),
-      borderRadius: 6,
-      padding: "2px 8px",
-      alignSelf: "center"
-    }
-  }, "ARCHIVED"), React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      alignSelf: "center"
-    }
-  }, c.balance > 0 && st !== "Draft" ? "".concat(money(c.balance), " outstanding") : "")), toast && React.createElement("div", {
-    style: {
-      background: "rgba(120,180,60,0.12)",
-      border: "1px solid rgba(120,180,60,0.35)",
-      color: T.green,
-      borderRadius: 8,
-      padding: "9px 12px",
-      fontSize: 13,
-      marginBottom: 12
-    }
-  }, toast), (inv.emails || []).length > 0 && React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.dim,
-      marginBottom: 12
-    }
-  }, (inv.emails || []).slice(-3).map(function (x, i) {
-    return React.createElement("div", {
-      key: i
-    }, x.kind === "reminder" ? "Reminder" : "Emailed", " to ", x.to, " \xB7 ", new Date(x.at).toLocaleDateString("en-CA", {
-      month: "short",
-      day: "numeric"
-    }));
-  })), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))",
-      gap: 8,
-      marginBottom: 16
-    }
-  }, !ro && inv.status === "Draft" && React.createElement(Btn, {
-    kind: "primary",
-    onClick: function onClick() {
-      return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
-        status: "Sent",
-        sentAt: new Date().toISOString()
-      }));
-    }
-  }, React.createElement(Ico, {
-    n: "check",
-    size: 16,
-    sw: 2.4
-  }), " Mark sent"), !ro && inv.status !== "Draft" && c.balance > 0.005 && React.createElement(Btn, {
-    kind: "primary",
-    onClick: function onClick() {
-      return setPay(true);
-    }
-  }, React.createElement(Ico, {
-    n: "plus",
-    size: 16,
-    sw: 2.4
-  }), " Payment"), !ro && React.createElement(Btn, {
-    kind: inv.status === "Draft" ? "primary" : undefined,
-    onClick: function onClick() {
-      return setEm("invoice");
-    }
-  }, React.createElement(Ico, {
-    n: "mail",
-    size: 16
-  }), " Email"), !ro && st === "Overdue" && React.createElement(Btn, {
-    onClick: function onClick() {
-      return setEm("reminder");
-    }
-  }, React.createElement(Ico, {
-    n: "mail",
-    size: 16
-  }), " Reminder"), React.createElement(Btn, {
-    onClick: function onClick() {
-      return window.print();
-    }
-  }, React.createElement(Ico, {
-    n: "print",
-    size: 16
-  }), " Print"), React.createElement(Btn, {
-    onClick: function onClick() {
-      return makeInvoicePdf({
-        inv: inv,
-        cust: cust,
-        s: s,
-        c: c
-      }).save("Invoice-".concat(inv.number, ".pdf"));
-    }
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 16
-  }), " PDF"), !ro && React.createElement(Btn, {
-    onClick: onEdit
-  }, "Edit"), !ro && React.createElement(Btn, {
-    onClick: onDuplicate
-  }, "Duplicate"), !ro && React.createElement(Btn, {
-    onClick: onRecurring
-  }, "Make recurring"), !ro && inv.status !== "Draft" && React.createElement(Btn, {
-    onClick: function onClick() {
-      return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
-        status: "Draft"
-      }));
-    }
-  }, "Back to draft"), !ro && React.createElement(Btn, {
-    kind: "danger",
-    onClick: function onClick() {
-      return setDel(true);
-    }
-  }, React.createElement(Ico, {
-    n: "trash",
-    size: 16
-  }), " Delete")), React.createElement("div", {
-    className: "invoice-sheet",
-    style: {
-      background: "#fff",
-      color: "#16191c",
-      borderRadius: 8,
-      padding: "28px 24px",
-      fontSize: 13,
-      lineHeight: 1.55,
-      fontVariantNumeric: "tabular-nums"
-    }
-  }, function () {
-    var lab = {
-      color: "#2e7d4f",
-      fontSize: 13
-    };
-    var mdy = function mdy(d) {
-      return d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
-    };
-    var row = {
-      display: "flex",
-      justifyContent: "space-between",
-      gap: 12,
-      padding: "3px 0"
-    };
-    var addr = [s.address, s.phone].filter(Boolean).join("\n");
-    return React.createElement(React.Fragment, null, React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 16
-      }
-    }, React.createElement("img", {
-      src: LOGO_URL,
-      alt: "",
-      style: {
-        height: 120,
-        width: "auto",
-        maxWidth: "45%",
-        objectFit: "contain",
-        margin: "10px 0 0 40px"
-      }
-    }), React.createElement("div", {
-      style: {
-        textAlign: "right",
-        whiteSpace: "pre-line"
-      }
-    }, s.businessName, "\n", s.phone, s.phone ? "\n" : "", s.address)), React.createElement("div", {
-      style: {
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))",
-        gap: "14px 16px",
-        margin: "62px 0 22px"
-      }
-    }, React.createElement("div", null, React.createElement("div", {
-      style: lab
-    }, "Billed To"), React.createElement("div", {
-      style: {
-        whiteSpace: "pre-line"
-      }
-    }, billToLines(cust, inv.hideContact).join("\n"))), React.createElement("div", null, React.createElement("div", {
-      style: lab
-    }, "Date of Issue"), React.createElement("div", null, mdy(inv.issueDate)), React.createElement("div", {
-      style: _objectSpread(_objectSpread({}, lab), {}, {
-        marginTop: 10
-      })
-    }, "Due Date"), React.createElement("div", null, mdy(inv.dueDate))), React.createElement("div", null, React.createElement("div", {
-      style: lab
-    }, "Invoice Number"), React.createElement("div", null, inv.number.replace("-", " - ")), inv.reference && React.createElement(React.Fragment, null, React.createElement("div", {
-      style: _objectSpread(_objectSpread({}, lab), {}, {
-        marginTop: 10
-      })
-    }, "Reference"), React.createElement("div", null, inv.reference))), React.createElement("div", {
-      style: {
-        textAlign: "right"
-      }
-    }, React.createElement("div", {
-      style: lab
-    }, "Amount Due (CAD)"), React.createElement("div", {
-      style: {
-        fontSize: 30,
-        fontWeight: 500,
-        lineHeight: 1.1
-      }
-    }, money(c.balance)))), React.createElement("div", {
-      style: {
-        borderTop: "3px solid #2e7d4f",
-        overflowX: "auto"
-      }
-    }, React.createElement("table", {
-      style: {
-        width: "100%",
-        borderCollapse: "collapse"
-      }
-    }, React.createElement("thead", null, React.createElement("tr", {
-      style: _objectSpread(_objectSpread({}, lab), {}, {
-        textAlign: "left"
-      })
-    }, React.createElement("th", {
-      style: {
-        padding: "12px 0",
-        fontWeight: 400
-      }
-    }, "Description"), React.createElement("th", {
-      style: {
-        textAlign: "right",
-        fontWeight: 400
-      }
-    }, "Rate"), React.createElement("th", {
-      style: {
-        textAlign: "right",
-        fontWeight: 400,
-        paddingLeft: 14
-      }
-    }, "Qty"), React.createElement("th", {
-      style: {
-        textAlign: "right",
-        fontWeight: 400,
-        paddingLeft: 14
-      }
-    }, "Line Total"))), React.createElement("tbody", null, inv.lines.filter(function (l) {
-      return l.desc || l.rate;
-    }).map(function (l) {
-      return React.createElement("tr", {
-        key: l.id,
-        style: {
-          borderBottom: "1px solid #ddd",
-          verticalAlign: "top"
-        }
-      }, React.createElement("td", {
-        style: {
-          padding: "12px 8px 12px 0",
-          whiteSpace: "pre-wrap"
-        }
-      }, l.desc), React.createElement("td", {
-        style: {
-          textAlign: "right",
-          paddingTop: 12,
-          paddingBottom: 12
-        }
-      }, money(parseFloat(l.rate) || 0), inv.taxOn && React.createElement("div", {
-        style: {
-          fontSize: 11
-        }
-      }, "+HST")), React.createElement("td", {
-        style: {
-          textAlign: "right",
-          paddingTop: 12,
-          paddingLeft: 14
-        }
-      }, l.qty), React.createElement("td", {
-        style: {
-          textAlign: "right",
-          paddingTop: 12,
-          paddingLeft: 14
-        }
-      }, money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0))));
-    })))), React.createElement("div", {
-      style: {
-        marginLeft: "auto",
-        maxWidth: 330,
-        marginTop: 22
-      }
-    }, React.createElement("div", {
-      style: row
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "Subtotal"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, money(c.subtotal).replace("$", ""))), c.disc > 0 && React.createElement("div", {
-      style: row
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "Discount"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, "-", money(c.disc).replace("$", ""))), inv.taxOn && React.createElement("div", {
-      style: row
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "HST (", inv.taxRate, "%)"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, money(c.tax).replace("$", ""))), React.createElement("div", {
-      style: {
-        borderTop: "1px solid #ccc",
-        margin: "8px 0"
-      }
-    }), React.createElement("div", {
-      style: row
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "Total"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, money(c.total).replace("$", ""))), React.createElement("div", {
-      style: row
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "Amount Paid"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, money(c.paid).replace("$", ""))), React.createElement("div", {
-      style: {
-        borderTop: "4px double #ccc",
-        margin: "8px 0"
-      }
-    }), React.createElement("div", {
-      style: _objectSpread(_objectSpread({}, row), {}, {
-        color: "#2e7d4f"
-      })
-    }, React.createElement("span", {
-      style: {
-        marginLeft: "auto",
-        paddingRight: 24
-      }
-    }, "Amount Due (CAD)"), React.createElement("span", {
-      style: {
-        minWidth: 80,
-        textAlign: "right"
-      }
-    }, money(c.balance)))), (inv.notes || s.paymentInfo || s.hstNumber) && React.createElement("div", {
-      style: {
-        marginTop: 26
-      }
-    }, React.createElement("div", {
-      style: lab
-    }, "Notes"), inv.notes && React.createElement("div", {
-      style: {
-        whiteSpace: "pre-line",
-        marginBottom: 12
-      }
-    }, inv.notes), s.paymentInfo && React.createElement("div", {
-      style: {
-        whiteSpace: "pre-line",
-        marginBottom: 12
-      }
-    }, s.paymentInfo), s.hstNumber && React.createElement("div", null, "HST# ", s.hstNumber)), s.footer && React.createElement("div", {
-      style: {
-        marginTop: 22,
-        textAlign: "center",
-        color: "#777"
-      }
-    }, s.footer));
-  }()), (inv.payments || []).length > 0 && React.createElement("div", {
-    style: {
-      marginTop: 18
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.dim,
-      textTransform: "uppercase",
-      letterSpacing: "0.07em",
-      marginBottom: 8
-    }
-  }, "Payments"), inv.payments.map(function (p) {
-    return React.createElement("div", {
-      key: p.id,
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        background: T.card2,
-        border: "1px solid ".concat(T.line),
-        borderRadius: 8,
-        padding: "10px 12px",
-        marginBottom: 6
-      }
-    }, React.createElement("div", null, React.createElement("div", {
-      style: {
-        color: T.text,
-        fontWeight: 700
-      }
-    }, money(p.amount)), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.dim
-      }
-    }, fmtDate(p.date), " \xB7 ", p.method, p.note ? " \xB7 ".concat(p.note) : "")), !ro && React.createElement("button", {
-      onClick: function onClick() {
-        return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
-          payments: inv.payments.filter(function (x) {
-            return x.id !== p.id;
-          })
-        }));
-      },
-      "aria-label": "Delete payment",
-      style: {
-        background: "none",
-        border: "none",
-        color: T.faint,
-        cursor: "pointer",
-        padding: 6
-      }
-    }, React.createElement(Ico, {
-      n: "trash",
-      size: 16
-    })));
-  })), em && React.createElement(EmailSheet, {
-    inv: inv,
-    cust: cust,
-    s: s,
-    c: c,
-    kind: em,
-    onClose: function onClose() {
-      return setEm(null);
-    },
-    onSent: sent
-  }), pay && React.createElement(PaymentSheet, {
-    inv: inv,
-    onClose: function onClose() {
-      return setPay(false);
-    },
-    onSave: function onSave(p) {
-      onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
-        payments: [].concat(_toConsumableArray(inv.payments || []), [p])
-      }));
-      setPay(false);
-    }
-  }), del && React.createElement(Confirm, {
-    msg: "Delete invoice ".concat(inv.number, "? This also removes its payments."),
-    onNo: function onNo() {
-      return setDel(false);
-    },
-    onYes: function onYes() {
-      setDel(false);
-      onDelete();
-    }
-  }));
+  return React.createElement(Sheet, { title: inv.number, onClose, wide: true }, React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 } }, React.createElement(Badge, { s: st }), inv.archived && React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: T.amber, border: `1px solid ${T.amber}`, borderRadius: 6, padding: "2px 8px", alignSelf: "center" } }, "ARCHIVED"), React.createElement("span", { style: { fontSize: 13, color: T.dim, alignSelf: "center" } }, c.balance > 0 && st !== "Draft" ? `${money(c.balance)} outstanding` : "")), toast && React.createElement("div", { style: { background: "rgba(120,180,60,0.12)", border: "1px solid rgba(120,180,60,0.35)", color: T.green, borderRadius: 8, padding: "9px 12px", fontSize: 13, marginBottom: 12 } }, toast), (inv.emails || []).length > 0 && React.createElement("div", { style: { fontSize: 12, color: T.dim, marginBottom: 12 } }, (inv.emails || []).slice(-3).map((x, i) => React.createElement("div", { key: i }, x.kind === "reminder" ? "Reminder" : "Emailed", " to ", x.to, " \xB7 ", new Date(x.at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginBottom: 16 } }, !ro && inv.status === "Draft" && React.createElement(Btn, { kind: "primary", onClick: () => onUpdate({ ...inv, status: "Sent", sentAt: (new Date()).toISOString() }) }, React.createElement(Ico, { n: "check", size: 16, sw: 2.4 }), " Mark sent"), !ro && inv.status !== "Draft" && c.balance > 5e-3 && React.createElement(Btn, { kind: "primary", onClick: () => setPay(true) }, React.createElement(Ico, { n: "plus", size: 16, sw: 2.4 }), " Payment"), !ro && React.createElement(Btn, { kind: inv.status === "Draft" ? "primary" : void 0, onClick: () => setEm("invoice") }, React.createElement(Ico, { n: "mail", size: 16 }), " Email"), !ro && st === "Overdue" && React.createElement(Btn, { onClick: () => setEm("reminder") }, React.createElement(Ico, { n: "mail", size: 16 }), " Reminder"), React.createElement(Btn, { onClick: () => window.print() }, React.createElement(Ico, { n: "print", size: 16 }), " Print"), React.createElement(Btn, { onClick: () => makeInvoicePdf({ inv, cust, s, c }).save(`Invoice-${inv.number}.pdf`) }, React.createElement(Ico, { n: "download", size: 16 }), " PDF"), !ro && React.createElement(Btn, { onClick: onEdit }, "Edit"), !ro && React.createElement(Btn, { onClick: onDuplicate }, "Duplicate"), !ro && React.createElement(Btn, { onClick: onRecurring }, "Make recurring"), !ro && inv.status !== "Draft" && React.createElement(Btn, { onClick: () => onUpdate({ ...inv, status: "Draft" }) }, "Back to draft"), !ro && React.createElement(Btn, { kind: "danger", onClick: () => setDel(true) }, React.createElement(Ico, { n: "trash", size: 16 }), " Delete")), React.createElement("div", { className: "invoice-sheet", style: { background: "#fff", color: "#16191c", borderRadius: 8, padding: "28px 24px", fontFamily: ifm, fontSize: 13 * isz, lineHeight: 1.55, fontVariantNumeric: "tabular-nums" } }, (() => {
+    const lab = { color: ist.accent, fontSize: 13 * isz, fontWeight: ist.bLabels ? 700 : 400 };
+    const mdy = (d) => d ? d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4) : "";
+    const row = { display: "flex", justifyContent: "space-between", gap: 12, padding: "3px 0" };
+    const addr = [s.address, s.phone].filter(Boolean).join("\n");
+    return React.createElement(React.Fragment, null, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 } }, ilg > 0 ? React.createElement("img", { src: LOGO_URL, alt: "", style: { height: 120 * ilg, width: "auto", maxWidth: "45%", objectFit: "contain", margin: "10px 0 0 40px" } }) : React.createElement("span", null), React.createElement("div", { style: { textAlign: "right", whiteSpace: "pre-line" } }, React.createElement("span", { style: { fontWeight: ist.bName ? 700 : 400 } }, s.businessName), "\n", s.phone, s.phone ? "\n" : "", s.address)), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "14px 16px", margin: "62px 0 22px" } }, React.createElement("div", null, React.createElement("div", { style: lab }, "Billed To"), React.createElement("div", { style: { whiteSpace: "pre-line" } }, billToLines(cust, inv.hideContact).join("\n"))), React.createElement("div", null, React.createElement("div", { style: lab }, "Date of Issue"), React.createElement("div", null, mdy(inv.issueDate)), React.createElement("div", { style: { ...lab, marginTop: 10 } }, "Due Date"), React.createElement("div", null, mdy(inv.dueDate))), React.createElement("div", null, React.createElement("div", { style: lab }, "Invoice Number"), React.createElement("div", null, inv.number.replace("-", " - ")), inv.reference && React.createElement(React.Fragment, null, React.createElement("div", { style: { ...lab, marginTop: 10 } }, "Reference"), React.createElement("div", null, inv.reference))), React.createElement("div", { style: { textAlign: "right" } }, React.createElement("div", { style: lab }, "Amount Due (CAD)"), React.createElement("div", { style: { fontSize: 30 * isz, fontWeight: ist.bTotals ? 700 : 500, lineHeight: 1.1 } }, money(c.balance)))), React.createElement("div", { style: { borderTop: "3px solid " + ist.accent, overflowX: "auto" } }, React.createElement("table", { style: { width: "100%", borderCollapse: "collapse" } }, React.createElement("thead", null, React.createElement("tr", { style: { ...lab, textAlign: "left" } }, React.createElement("th", { style: { padding: "12px 0", fontWeight: ist.bLabels ? 700 : 400 } }, "Description"), React.createElement("th", { style: { textAlign: "right", fontWeight: ist.bLabels ? 700 : 400 } }, "Rate"), React.createElement("th", { style: { textAlign: "right", fontWeight: ist.bLabels ? 700 : 400, paddingLeft: 14 } }, "Qty"), React.createElement("th", { style: { textAlign: "right", fontWeight: ist.bLabels ? 700 : 400, paddingLeft: 14 } }, "Line Total"))), React.createElement("tbody", null, inv.lines.filter((l) => l.desc || l.rate).map((l) => React.createElement("tr", { key: l.id, style: { borderBottom: "1px solid #ddd", verticalAlign: "top" } }, React.createElement("td", { style: { padding: "12px 8px 12px 0", whiteSpace: "pre-wrap", fontWeight: ist.bDesc ? 700 : 400 } }, richParts(l.desc).map((p, k) => p.b ? React.createElement("b", { key: k }, p.t) : React.createElement("span", { key: k }, p.t))), React.createElement("td", { style: { textAlign: "right", paddingTop: 12, paddingBottom: 12 } }, money(parseFloat(l.rate) || 0), inv.taxOn && React.createElement("div", { style: { fontSize: 11 } }, "+HST")), React.createElement("td", { style: { textAlign: "right", paddingTop: 12, paddingLeft: 14 } }, l.qty), React.createElement("td", { style: { textAlign: "right", paddingTop: 12, paddingLeft: 14 } }, money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)))))))), React.createElement("div", { style: { marginLeft: "auto", maxWidth: 330, marginTop: 22 } }, React.createElement("div", { style: row }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "Subtotal"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, money(c.subtotal).replace("$", ""))), c.disc > 0 && React.createElement("div", { style: row }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "Discount"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, "-", money(c.disc).replace("$", ""))), inv.taxOn && React.createElement("div", { style: row }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "HST (", inv.taxRate, "%)"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, money(c.tax).replace("$", ""))), React.createElement("div", { style: { borderTop: "1px solid #ccc", margin: "8px 0" } }), React.createElement("div", { style: { ...row, fontWeight: ist.bTotals ? 700 : 400 } }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "Total"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, money(c.total).replace("$", ""))), React.createElement("div", { style: row }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "Amount Paid"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, money(c.paid).replace("$", ""))), React.createElement("div", { style: { borderTop: "4px double #ccc", margin: "8px 0" } }), React.createElement("div", { style: { ...row, color: ist.accent, fontWeight: ist.bTotals ? 700 : 400 } }, React.createElement("span", { style: { marginLeft: "auto", paddingRight: 24 } }, "Amount Due (CAD)"), React.createElement("span", { style: { minWidth: 80, textAlign: "right" } }, money(c.balance)))), (inv.notes || s.paymentInfo || s.hstNumber) && React.createElement("div", { style: { marginTop: 26 } }, React.createElement("div", { style: lab }, "Notes"), inv.notes && React.createElement("div", { style: { whiteSpace: "pre-line", marginBottom: 12 } }, inv.notes), s.paymentInfo && React.createElement("div", { style: { whiteSpace: "pre-line", marginBottom: 12 } }, s.paymentInfo), s.hstNumber && React.createElement("div", null, "HST# ", s.hstNumber)), s.footer && React.createElement("div", { style: { marginTop: 22, textAlign: "center", color: "#777" } }, s.footer));
+  })()), (inv.payments || []).length > 0 && React.createElement("div", { style: { marginTop: 18 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 } }, "Payments"), inv.payments.map((p) => React.createElement("div", { key: p.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: T.card2, border: `1px solid ${T.line}`, borderRadius: 8, padding: "10px 12px", marginBottom: 6 } }, React.createElement("div", null, React.createElement("div", { style: { color: T.text, fontWeight: 700 } }, money(p.amount)), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, fmtDate(p.date), " \xB7 ", p.method, p.note ? ` \xB7 ${p.note}` : "")), !ro && React.createElement("button", { onClick: () => onUpdate({ ...inv, payments: inv.payments.filter((x) => x.id !== p.id) }), "aria-label": "Delete payment", style: { background: "none", border: "none", color: T.faint, cursor: "pointer", padding: 6 } }, React.createElement(Ico, { n: "trash", size: 16 }))))), em && React.createElement(EmailSheet, { inv, cust, s, c, kind: em, onClose: () => setEm(null), onSent: sent }), pay && React.createElement(PaymentSheet, { inv, onClose: () => setPay(false), onSave: (p) => {
+    onUpdate({ ...inv, payments: [...inv.payments || [], p] });
+    setPay(false);
+  } }), del && React.createElement(Confirm, { msg: `Delete invoice ${inv.number}? This also removes its payments.`, onNo: () => setDel(false), onYes: () => {
+    setDel(false);
+    onDelete();
+  } }));
 }
-
-// ── Customers ────────────────────────────────────────────────────────────────
 function NameToggle(_ref31) {
   var onMode = _ref31.onMode;
   if (!onMode) return null;
@@ -14579,108 +14034,64 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
-function Settings(_ref) {
-  var data = _ref.data,
-    save = _ref.save,
-    lock = _ref.lock,
-    reload = _ref.reload;
-  var _useState = useState(data.settings),
-    _useState2 = _slicedToArray(_useState, 2),
-    f = _useState2[0],
-    setF = _useState2[1];
-  var _useState3 = useState(false),
-    _useState4 = _slicedToArray(_useState3, 2),
-    saved = _useState4[0],
-    setSaved = _useState4[1];
-  var _useState5 = useState(""),
-    _useState6 = _slicedToArray(_useState5, 2),
-    msg = _useState6[0],
-    setMsg = _useState6[1];
-  var _useState7 = useState(null),
-    _useState8 = _slicedToArray(_useState7, 2),
-    snaps = _useState8[0],
-    setSnaps = _useState8[1];
-  var _useState9 = useState(null),
-    _useState0 = _slicedToArray(_useState9, 2),
-    rst = _useState0[0],
-    setRst = _useState0[1];
-  var _useState1 = useState(false),
-    _useState10 = _slicedToArray(_useState1, 2),
-    fbOpen = _useState10[0],
-    setFbOpen = _useState10[1];
-  var _useState11 = useState(false),
-    _useState12 = _slicedToArray(_useState11, 2),
-    bkOpen = _useState12[0],
-    setBkOpen = _useState12[1];
-  var _useState13 = useState(false),
-    _useState14 = _slicedToArray(_useState13, 2),
-    subOpen = _useState14[0],
-    setSubOpen = _useState14[1];
-  useEffect(function () {
+const INV_ACCENTS = ["#2e7d4f", "#1f4e79", "#6a2c91", "#b03a2e", "#333333"];
+function InvoiceStyleCard({ f, set, onSave, msg }) {
+  const st = invStyleOf(f);
+  const up = (k, v) => set("invStyle", { ...st, [k]: v });
+  const lbl = (t) => React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em", margin: "14px 0 6px" } }, t);
+  const seg = (k, opts) => React.createElement("div", { style: { display: "flex", gap: 6 } }, opts.map((o) => {
+    const on = st[k] === o[0];
+    return React.createElement("button", { key: o[0], type: "button", onClick: () => up(k, o[0]), style: { flex: 1, padding: "10px 4px", borderRadius: 9, border: `1px solid ${on ? T.green : T.line2}`, background: on ? "rgba(120,180,60,0.12)" : T.card2, color: on ? T.green : T.mid, fontWeight: on ? 700 : 500, fontSize: 14, fontFamily: o[2] || "inherit", cursor: "pointer" } }, o[1]);
+  }));
+  const tog = (k, label) => {
+    const on = !!st[k];
+    return React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderTop: `1px solid ${T.line}`, color: T.mid, fontSize: 14 } }, React.createElement("span", null, label), React.createElement("button", { type: "button", role: "switch", "aria-checked": on, onClick: () => up(k, !on), style: { width: 42, height: 24, borderRadius: 12, border: "none", background: on ? T.green : T.line2, position: "relative", cursor: "pointer", padding: 0, flexShrink: 0 } }, React.createElement("span", { style: { position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 9, background: "#fff" } })));
+  };
+  const lk = INV_LOGO[st.logo];
+  const isCustom = INV_ACCENTS.indexOf(st.accent) < 0;
+  return React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { "data-invstyle": true, style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Invoice style"), React.createElement("div", { style: { fontSize: 13, color: T.dim, lineHeight: 1.5 } }, "Changes how every invoice looks: the PDF, the on-screen invoice and the email. Tip: in a line description, wrap words in asterisks, like *Snow removal*, to bold just those words."), lbl("Font"), seg("font", [["helvetica", "Helvetica"], ["times", "Times", "'Times New Roman',serif"], ["courier", "Courier", "'Courier New',monospace"]]), lbl("Text size"), seg("size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]]), lbl("Accent colour"), React.createElement("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } }, INV_ACCENTS.map((a) => React.createElement("button", { key: a, type: "button", "aria-label": "Accent " + a, onClick: () => up("accent", a), style: { width: 30, height: 30, borderRadius: 15, background: a, border: "none", cursor: "pointer", outline: st.accent === a ? `3px solid ${T.line2}` : "none", outlineOffset: 2, padding: 0 } })), React.createElement("label", { style: { position: "relative", width: 30, height: 30, borderRadius: 15, background: "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)", outline: isCustom ? `3px solid ${T.line2}` : "none", outlineOffset: 2, cursor: "pointer", overflow: "hidden" } }, React.createElement("input", { type: "color", value: st.accent, onChange: (e) => up("accent", e.target.value), style: { position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "pointer" } }))), lbl("Bold"), tog("bName", "Business name"), tog("bLabels", "Labels (Billed To, Invoice Number\u2026)"), tog("bDesc", "Line descriptions"), tog("bTotals", "Totals"), lbl("Logo"), seg("logo", [["H", "Hide"], ["S", "Small"], ["M", "Medium"], ["L", "Large"]]), lbl("Preview"), React.createElement("div", { "data-invpreview": true, style: { background: "#fff", color: "#16191c", border: `1px solid ${T.line}`, borderRadius: 10, padding: 14, fontFamily: CSS_FONT[st.font], fontSize: 13 * INV_SIZE[st.size], lineHeight: 1.5 } }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 } }, lk > 0 ? React.createElement("img", { src: LOGO_URL, alt: "", style: { height: 40 * lk, width: "auto" } }) : React.createElement("span", null), React.createElement("div", { style: { textAlign: "right", fontWeight: st.bName ? 700 : 400 } }, f.businessName || "Your business")), React.createElement("div", { style: { color: st.accent, fontWeight: st.bLabels ? 700 : 400, marginTop: 10 } }, "Billed To"), React.createElement("div", null, "Sample Client"), React.createElement("div", { style: { borderTop: "3px solid " + st.accent, marginTop: 10, paddingTop: 8, display: "flex", justifyContent: "space-between", gap: 10, fontWeight: st.bDesc ? 700 : 400 } }, React.createElement("div", { style: { whiteSpace: "pre-wrap" } }, richParts("*Snow removal*, December\nPlowing and salting").map((p, k) => p.b ? React.createElement("b", { key: k }, p.t) : React.createElement("span", { key: k }, p.t))), React.createElement("div", null, "$1,200.00")), React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 18, marginTop: 8, fontWeight: st.bTotals ? 700 : 400 } }, React.createElement("span", null, "Total"), React.createElement("span", null, "$1,356.00"))), React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" } }, React.createElement(Btn, { kind: "primary", onClick: onSave }, "Save invoice style"), React.createElement(Btn, { onClick: () => set("invStyle", { ...INV_STYLE_DEFAULT }) }, "Reset to default")), msg && React.createElement("div", { style: { fontSize: 13, color: T.green, marginTop: 10 } }, msg));
+}
+function Settings({ data, save, lock, reload }) {
+  const [f, setF] = useState(data.settings);
+  const [saved, setSaved] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [stMsg, setStMsg] = useState("");
+  const [snaps, setSnaps] = useState(null);
+  const [rst, setRst] = useState(null);
+  const [fbOpen, setFbOpen] = useState(false);
+  const [bkOpen, setBkOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+  useEffect(() => {
     listBackups().then(setSnaps);
   }, []);
-  var restoreSnap = function () {
-    var _restoreSnap = _asyncToGenerator(_regenerator().m(function _callee(s) {
-      var row, j;
-      return _regenerator().w(function (_context) {
-        while (1) switch (_context.n) {
-          case 0:
-            _context.n = 1;
-            return loadShared(s.key);
-          case 1:
-            row = _context.v;
-            setRst(null);
-            if (!(!row || !row.data)) {
-              _context.n = 2;
-              break;
-            }
-            setMsg("Could not load that backup.");
-            return _context.a(2);
-          case 2:
-            _context.n = 3;
-            return writeBackup(data, "pvb-backup-pre-restore");
-          case 3:
-            j = row.data;
-            save("customers", j.customers || []);
-            save("invoices", j.invoices || []);
-            save("expenses", j.expenses || []);
-            save("recurring", j.recurring || []);
-            save("assets", j.assets || []);
-            save("journal", j.journal || []);
-            if (j.settings) save("settings", _objectSpread(_objectSpread({}, DEFAULT_SETTINGS), j.settings));
-            setMsg("Restored. Your data from just before the restore was kept as a safety backup.");
-          case 4:
-            return _context.a(2);
-        }
-      }, _callee);
-    }));
-    function restoreSnap(_x) {
-      return _restoreSnap.apply(this, arguments);
+  const restoreSnap = async (s) => {
+    const row = await loadShared(s.key);
+    setRst(null);
+    if (!row || !row.data) {
+      setMsg("Could not load that backup.");
+      return;
     }
-    return restoreSnap;
-  }();
-  var set = function set(k, v) {
-    setF(function (p) {
-      return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, k, v));
-    });
+    await writeBackup(data, "pvb-backup-pre-restore");
+    const j = row.data;
+    save("customers", j.customers || []);
+    save("invoices", j.invoices || []);
+    save("expenses", j.expenses || []);
+    save("recurring", j.recurring || []);
+    save("assets", j.assets || []);
+    save("journal", j.journal || []);
+    if (j.settings) save("settings", { ...DEFAULT_SETTINGS, ...j.settings });
+    setMsg("Restored. Your data from just before the restore was kept as a safety backup.");
+  };
+  const set = (k, v) => {
+    setF((p) => ({ ...p, [k]: v }));
     setSaved(false);
   };
-  var backup = function backup() {
-    return downloadText("pleasantview-books-backup-".concat(todayStr(), ".json"), JSON.stringify({
-      customers: data.customers,
-      invoices: data.invoices,
-      expenses: data.expenses,
-      recurring: data.recurring || [],
-      assets: data.assets || [],
-      journal: data.journal || [],
-      settings: data.settings
-    }, null, 2), "application/json");
-  };
-  var restore = function restore(file) {
-    var fr = new FileReader();
-    fr.onload = function () {
+  const backup = () => downloadText(`pleasantview-books-backup-${todayStr()}.json`, JSON.stringify({ customers: data.customers, invoices: data.invoices, expenses: data.expenses, recurring: data.recurring || [], assets: data.assets || [], journal: data.journal || [], settings: data.settings }, null, 2), "application/json");
+  const restore = (file) => {
+    const fr = new FileReader();
+    fr.onload = () => {
       try {
-        var j = JSON.parse(fr.result);
+        const j = JSON.parse(fr.result);
         if (!Array.isArray(j.invoices) || !Array.isArray(j.customers)) throw new Error();
         save("customers", j.customers);
         save("invoices", j.invoices);
@@ -14688,519 +14099,42 @@ function Settings(_ref) {
         save("recurring", j.recurring || []);
         save("assets", j.assets || []);
         save("journal", j.journal || []);
-        if (j.settings) save("settings", _objectSpread(_objectSpread({}, DEFAULT_SETTINGS), j.settings));
+        if (j.settings) save("settings", { ...DEFAULT_SETTINGS, ...j.settings });
         setMsg("Backup restored.");
-      } catch (_unused) {
+      } catch (e) {
         setMsg("That file is not a Pleasantview Books backup.");
       }
     };
     fr.readAsText(file);
   };
-  return React.createElement("div", null, React.createElement(H, {
-    title: "Settings"
-  }), React.createElement(Card, {
-    style: {
-      marginBottom: 14
+  return React.createElement("div", null, React.createElement(H, { title: "Settings" }), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement(TextIn, { label: "Business name", value: f.businessName, onChange: (e) => set("businessName", e.target.value) }), React.createElement(Field, { label: "Address (shown on invoices)" }, React.createElement("textarea", { rows: 2, value: f.address, onChange: (e) => set("address", e.target.value), style: { ...inputStyle, resize: "vertical" } })), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 } }, React.createElement(TextIn, { label: "Phone", value: f.phone, onChange: (e) => set("phone", e.target.value) }), React.createElement(TextIn, { label: "Email", value: f.email, onChange: (e) => set("email", e.target.value) }), React.createElement(TextIn, { label: "HST number", value: f.hstNumber, onChange: (e) => set("hstNumber", e.target.value), placeholder: "123456789 RT0001" }), React.createElement(TextIn, { label: "HST rate (%)", type: "number", inputMode: "decimal", value: f.taxRate, onChange: (e) => set("taxRate", e.target.value) }), React.createElement(TextIn, { label: "Next invoice number (this year)", type: "number", value: effNext(f, todayStr()), onChange: (e) => {
+    set("nextNumber", e.target.value);
+    set("seqYear", yy(todayStr()));
+  }, hint: `Numbers use the year then a counter, and restart each January. Your next invoice will be ${yy(todayStr())}-${String(parseInt(effNext(f, todayStr())) || 1).padStart(3, "0")}.`, style: { gridColumn: "1 / -1" } })), React.createElement(Field, { label: "Fiscal year end", hint: `Reports, the dashboard and fiscal quarters follow this. Your current year is ${fyLabel()}.` }, React.createElement("select", { value: f.fyEndMonth || 9, onChange: (e) => set("fyEndMonth", parseInt(e.target.value)), style: inputStyle }, MONTHS.map((mn, i) => React.createElement("option", { key: mn, value: i + 1 }, "End of ", mn)))), React.createElement(Select, { label: "Default terms", value: f.terms, onChange: (e) => set("terms", e.target.value), options: Object.keys(TERMS) }), React.createElement(Field, { label: "How to pay (shown on invoices)" }, React.createElement("textarea", { rows: 3, value: f.paymentInfo, onChange: (e) => set("paymentInfo", e.target.value), placeholder: "Interac e-Transfer to payments@yourdomain.ca (auto-deposit). Cheques payable to Pleasantview Property Services.", style: { ...inputStyle, resize: "vertical" } })), React.createElement(TextIn, { label: "Invoice footer", value: f.footer, onChange: (e) => set("footer", e.target.value) }), React.createElement("div", { "data-bkbuild": true, style: { fontSize: 11, color: T.faint, margin: "2px 0 10px" } }, "Books build ", BOOKS_BUILD), React.createElement(Btn, { kind: "primary", onClick: () => {
+    if (f.accountantPin && f.accountantPin === getPin()) {
+      setMsg("The accountant PIN must be different from your owner PIN.");
+      return;
     }
-  }, React.createElement(TextIn, {
-    label: "Business name",
-    value: f.businessName,
-    onChange: function onChange(e) {
-      return set("businessName", e.target.value);
+    save("settings", { ...f, ...["bankSkip", "bankSkipPat", "payAccounts", "hiddenSubs", "customSubs", "dupOk"].reduce((o, k) => {
+      if (data.settings[k] !== void 0) o[k] = data.settings[k];
+      return o;
+    }, {}), fyEndMonth: f.fyEndMonth || 9, nextNumber: parseInt(f.nextNumber) || 1, seqYear: f.seqYear || yy(todayStr()), taxRate: parseFloat(f.taxRate) || 0 });
+    setSaved(true);
+  }, style: { width: "100%" } }, saved ? "Saved" : "Save settings")), React.createElement(InvoiceStyleCard, { f, set: (k, v) => {
+    set(k, v);
+    setStMsg("");
+  }, msg: stMsg, onSave: () => {
+    save("settings", { ...data.settings, invStyle: invStyleOf(f) });
+    setStMsg("Invoice style saved.");
+  } }), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Email"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "Invoices and reminders are emailed from your Gmail through a small function in your Supabase project (setup steps are in the send-invoice folder). Clients see the invoice in the email, and replies come to your business email above."), React.createElement("label", { style: { display: "flex", gap: 10, alignItems: "center", color: T.mid, fontSize: 14, marginBottom: 12 } }, React.createElement("input", { type: "checkbox", checked: f.emailCopyToMe !== false, onChange: (e) => set("emailCopyToMe", e.target.checked) }), " Send me a copy of every invoice by default"), React.createElement(Btn, { onClick: async () => {
+    if (!f.email) {
+      setMsg("Add your business email above first, then save.");
+      return;
     }
-  }), React.createElement(Field, {
-    label: "Address (shown on invoices)"
-  }, React.createElement("textarea", {
-    rows: 2,
-    value: f.address,
-    onChange: function onChange(e) {
-      return set("address", e.target.value);
-    },
-    style: _objectSpread(_objectSpread({}, inputStyle), {}, {
-      resize: "vertical"
-    })
-  })), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
-      gap: 10
-    }
-  }, React.createElement(TextIn, {
-    label: "Phone",
-    value: f.phone,
-    onChange: function onChange(e) {
-      return set("phone", e.target.value);
-    }
-  }), React.createElement(TextIn, {
-    label: "Email",
-    value: f.email,
-    onChange: function onChange(e) {
-      return set("email", e.target.value);
-    }
-  }), React.createElement(TextIn, {
-    label: "HST number",
-    value: f.hstNumber,
-    onChange: function onChange(e) {
-      return set("hstNumber", e.target.value);
-    },
-    placeholder: "123456789 RT0001"
-  }), React.createElement(TextIn, {
-    label: "HST rate (%)",
-    type: "number",
-    inputMode: "decimal",
-    value: f.taxRate,
-    onChange: function onChange(e) {
-      return set("taxRate", e.target.value);
-    }
-  }), React.createElement(TextIn, {
-    label: "Next invoice number (this year)",
-    type: "number",
-    value: effNext(f, todayStr()),
-    onChange: function onChange(e) {
-      set("nextNumber", e.target.value);
-      set("seqYear", yy(todayStr()));
-    },
-    hint: "Numbers use the year then a counter, and restart each January. Your next invoice will be ".concat(yy(todayStr()), "-").concat(String(parseInt(effNext(f, todayStr())) || 1).padStart(3, "0"), "."),
-    style: {
-      gridColumn: "1 / -1"
-    }
-  })), React.createElement(Field, {
-    label: "Fiscal year end",
-    hint: "Reports, the dashboard and fiscal quarters follow this. Your current year is ".concat(fyLabel(), ".")
-  }, React.createElement("select", {
-    value: f.fyEndMonth || 9,
-    onChange: function onChange(e) {
-      return set("fyEndMonth", parseInt(e.target.value));
-    },
-    style: inputStyle
-  }, MONTHS.map(function (mn, i) {
-    return React.createElement("option", {
-      key: mn,
-      value: i + 1
-    }, "End of ", mn);
-  }))), React.createElement(Select, {
-    label: "Default terms",
-    value: f.terms,
-    onChange: function onChange(e) {
-      return set("terms", e.target.value);
-    },
-    options: Object.keys(TERMS)
-  }), React.createElement(Field, {
-    label: "How to pay (shown on invoices)"
-  }, React.createElement("textarea", {
-    rows: 3,
-    value: f.paymentInfo,
-    onChange: function onChange(e) {
-      return set("paymentInfo", e.target.value);
-    },
-    placeholder: "Interac e-Transfer to payments@yourdomain.ca (auto-deposit). Cheques payable to Pleasantview Property Services.",
-    style: _objectSpread(_objectSpread({}, inputStyle), {}, {
-      resize: "vertical"
-    })
-  })), React.createElement(TextIn, {
-    label: "Invoice footer",
-    value: f.footer,
-    onChange: function onChange(e) {
-      return set("footer", e.target.value);
-    }
-  }), React.createElement("div", {
-    "data-bkbuild": true,
-    style: {
-      fontSize: 11,
-      color: T.faint,
-      margin: "2px 0 10px"
-    }
-  }, "Books build ", BOOKS_BUILD), React.createElement(Btn, {
-    kind: "primary",
-    onClick: function onClick() {
-      if (f.accountantPin && f.accountantPin === getPin()) {
-        setMsg("The accountant PIN must be different from your owner PIN.");
-        return;
-      }
-      save("settings", _objectSpread(_objectSpread(_objectSpread({}, f), ["bankSkip", "bankSkipPat", "payAccounts", "hiddenSubs", "customSubs", "dupOk"].reduce(function (o, k) {
-        if (data.settings[k] !== undefined) o[k] = data.settings[k];
-        return o;
-      }, {})), {}, {
-        fyEndMonth: f.fyEndMonth || 9,
-        nextNumber: parseInt(f.nextNumber) || 1,
-        seqYear: f.seqYear || yy(todayStr()),
-        taxRate: parseFloat(f.taxRate) || 0
-      }));
-      setSaved(true);
-    },
-    style: {
-      width: "100%"
-    }
-  }, saved ? "Saved" : "Save settings")), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Email"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "Invoices and reminders are emailed from your Gmail through a small function in your Supabase project (setup steps are in the send-invoice folder). Clients see the invoice in the email, and replies come to your business email above."), React.createElement("label", {
-    style: {
-      display: "flex",
-      gap: 10,
-      alignItems: "center",
-      color: T.mid,
-      fontSize: 14,
-      marginBottom: 12
-    }
-  }, React.createElement("input", {
-    type: "checkbox",
-    checked: f.emailCopyToMe !== false,
-    onChange: function onChange(e) {
-      return set("emailCopyToMe", e.target.checked);
-    }
-  }), " Send me a copy of every invoice by default"), React.createElement(Btn, {
-    onClick: _asyncToGenerator(_regenerator().m(function _callee2() {
-      var r;
-      return _regenerator().w(function (_context2) {
-        while (1) switch (_context2.n) {
-          case 0:
-            if (f.email) {
-              _context2.n = 1;
-              break;
-            }
-            setMsg("Add your business email above first, then save.");
-            return _context2.a(2);
-          case 1:
-            setMsg("Sending a test email…");
-            _context2.n = 2;
-            return sendEmail({
-              to: f.email,
-              subject: "Pleasantview Books test email",
-              text: "Email sending is working.",
-              html: "<p>Email sending from Pleasantview Books is working.</p>",
-              fromName: f.businessName,
-              replyTo: f.email
-            });
-          case 2:
-            r = _context2.v;
-            setMsg(r.ok ? "Test email sent to ".concat(f.email, ".") : r.error);
-          case 3:
-            return _context2.a(2);
-        }
-      }, _callee2);
-    })),
-    style: {
-      width: "100%"
-    }
-  }, React.createElement(Ico, {
-    n: "mail",
-    size: 16
-  }), " Send a test email to me")), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("label", {
-    style: {
-      display: "flex",
-      gap: 12,
-      alignItems: "flex-start",
-      cursor: "pointer"
-    }
-  }, React.createElement("input", {
-    type: "checkbox",
-    checked: !!f.showAccounting,
-    onChange: function onChange(e) {
-      return set("showAccounting", e.target.checked);
-    },
-    style: {
-      marginTop: 3
-    }
-  }), React.createElement("span", null, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Show accounting tools"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      lineHeight: 1.5
-    }
-  }, "Adds the Accounts tab (receivable, payable, fixed assets, general ledger) and the unpaid bill option on expenses. Leave off for everyday use. Your accountant always sees the Accounts tab, and the year-end package includes everything either way. Tap Save settings to apply.")))), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Accountant access"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "Give your accountant this app's link and a separate PIN. With that PIN they see invoices, payments, expenses with receipts, the dashboard and all reports (including CSV export and print), but cannot add, change or delete anything and cannot see Settings or the owner PIN. Change or clear the PIN any time to cut off access."), React.createElement(TextIn, {
-    label: "Accountant PIN",
-    value: f.accountantPin || "",
-    onChange: function onChange(e) {
-      return set("accountantPin", e.target.value.replace(/\D/g, "").slice(0, 8));
-    },
-    inputMode: "numeric",
-    placeholder: "4 to 8 digits, or leave blank for no access",
-    hint: f.accountantPin && f.accountantPin === getPin() ? "Must be different from your owner PIN." : undefined
-  }), React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.faint,
-      lineHeight: 1.5
-    }
-  }, "Tap Save settings at the top of this page to apply changes. This PIN is a convenience lock like the rest of the app, so use a PIN you only share with your accountant.")), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Import from FreshBooks"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "Bring over your clients, invoices, payments and expenses from FreshBooks CSV exports. You see a preview first, a safety backup is saved, and anything already here is skipped."), React.createElement(Btn, {
-    "data-fbopen": true,
-    onClick: function onClick() {
-      return setFbOpen(true);
-    }
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 16
-  }), " Import from FreshBooks"), React.createElement(Btn, {
-    "data-bkopen": true,
-    onClick: function onClick() {
-      return setBkOpen(true);
-    },
-    style: {
-      marginTop: 8
-    }
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 16
-  }), " Import bank statement")), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Expense sub-categories"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "Each expense has a Type (Auto, Office, Contractors\u2026) and a sub-category (Gas, Software\u2026). Hide the sub-categories you do not use so the list stays short."), React.createElement(Btn, {
-    "data-subsettings": true,
-    onClick: function onClick() {
-      return setSubOpen(true);
-    }
-  }, "Show or hide sub-categories")), subOpen && React.createElement(SubCatManager, {
-    data: data,
-    save: save,
-    onClose: function onClose() {
-      return setSubOpen(false);
-    }
-  }), fbOpen && React.createElement(FreshBooksImport, {
-    data: data,
-    save: save,
-    onClose: function onClose() {
-      return setFbOpen(false);
-    }
-  }), bkOpen && React.createElement(BankImport, {
-    data: data,
-    save: save,
-    onClose: function onClose() {
-      return setBkOpen(false);
-    }
-  }), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Backup"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "Download a copy of all clients, invoices and expenses. Do this regularly. Receipt photos are stored separately and kept as links."), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: 8
-    }
-  }, React.createElement(Btn, {
-    onClick: backup
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 16
-  }), " Download"), React.createElement("label", {
-    style: {
-      display: "inline-flex",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 7,
-      border: "1px solid ".concat(T.line2),
-      borderRadius: 8,
-      color: T.mid,
-      fontWeight: 700,
-      fontSize: 14,
-      cursor: "pointer",
-      minHeight: 44
-    }
-  }, "Restore", React.createElement("input", {
-    type: "file",
-    accept: "application/json",
-    style: {
-      display: "none"
-    },
-    onChange: function onChange(e) {
-      return e.target.files[0] && restore(e.target.files[0]);
-    }
-  }))), msg && React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.amber,
-      marginTop: 10
-    }
-  }, msg)), React.createElement(Card, {
-    style: {
-      marginBottom: 14
-    }
-  }, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      marginBottom: 4
-    }
-  }, "Automatic backups"), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.dim,
-      marginBottom: 12,
-      lineHeight: 1.5
-    }
-  }, "A copy is saved every time you finish a session (lock the app or switch away after making changes). The last 31 days are kept, one per day."), snaps === null ? React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.faint
-    }
-  }, "Loading\u2026") : snaps.filter(function (s) {
-    return s.counts;
-  }).length === 0 ? React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.faint
-    }
-  }, "No automatic backups yet.") : snaps.filter(function (s) {
-    return s.counts;
-  }).map(function (s) {
-    return React.createElement("div", {
-      key: s.key,
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "8px 0",
-        borderTop: "1px solid ".concat(T.line)
-      }
-    }, React.createElement("div", {
-      style: {
-        flex: 1,
-        minWidth: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: T.text,
-        fontWeight: 600
-      }
-    }, new Date(s.updated_at).toLocaleString("en-CA", {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit"
-    }), s.key === "pvb-backup-pre-restore" ? " (before last restore)" : ""), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.faint
-      }
-    }, s.counts.customers, " clients \xB7 ", s.counts.invoices, " invoices \xB7 ", s.counts.expenses, " expenses")), React.createElement(Btn, {
-      onClick: function onClick() {
-        return setRst(s);
-      },
-      style: {
-        minHeight: 36,
-        padding: "6px 12px",
-        fontSize: 13
-      }
-    }, "Restore"));
-  })), rst && React.createElement(Confirm, {
-    msg: "Replace everything with the backup from ".concat(new Date(rst.updated_at).toLocaleString("en-CA", {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit"
-    }), "? Anything entered since then will be replaced. Your current data is saved first so you can undo this."),
-    label: "Restore",
-    onNo: function onNo() {
-      return setRst(null);
-    },
-    onYes: function onYes() {
-      return restoreSnap(rst);
-    }
-  }), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: 8
-    }
-  }, React.createElement(Btn, {
-    onClick: reload
-  }, React.createElement(Ico, {
-    n: "refresh",
-    size: 16
-  }), " Refresh data"), React.createElement(Btn, {
-    kind: "danger",
-    onClick: lock
-  }, React.createElement(Ico, {
-    n: "lock",
-    size: 16
-  }), " Lock")));
+    setMsg("Sending a test email\u2026");
+    const r = await sendEmail({ to: f.email, subject: "Pleasantview Books test email", text: "Email sending is working.", html: "<p>Email sending from Pleasantview Books is working.</p>", fromName: f.businessName, replyTo: f.email });
+    setMsg(r.ok ? `Test email sent to ${f.email}.` : r.error);
+  }, style: { width: "100%" } }, React.createElement(Ico, { n: "mail", size: 16 }), " Send a test email to me")), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("label", { style: { display: "flex", gap: 12, alignItems: "flex-start", cursor: "pointer" } }, React.createElement("input", { type: "checkbox", checked: !!f.showAccounting, onChange: (e) => set("showAccounting", e.target.checked), style: { marginTop: 3 } }), React.createElement("span", null, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Show accounting tools"), React.createElement("div", { style: { fontSize: 13, color: T.dim, lineHeight: 1.5 } }, "Adds the Accounts tab (receivable, payable, fixed assets, general ledger) and the unpaid bill option on expenses. Leave off for everyday use. Your accountant always sees the Accounts tab, and the year-end package includes everything either way. Tap Save settings to apply.")))), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Accountant access"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "Give your accountant this app's link and a separate PIN. With that PIN they see invoices, payments, expenses with receipts, the dashboard and all reports (including CSV export and print), but cannot add, change or delete anything and cannot see Settings or the owner PIN. Change or clear the PIN any time to cut off access."), React.createElement(TextIn, { label: "Accountant PIN", value: f.accountantPin || "", onChange: (e) => set("accountantPin", e.target.value.replace(/\D/g, "").slice(0, 8)), inputMode: "numeric", placeholder: "4 to 8 digits, or leave blank for no access", hint: f.accountantPin && f.accountantPin === getPin() ? "Must be different from your owner PIN." : void 0 }), React.createElement("div", { style: { fontSize: 12, color: T.faint, lineHeight: 1.5 } }, "Tap Save settings at the top of this page to apply changes. This PIN is a convenience lock like the rest of the app, so use a PIN you only share with your accountant.")), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Import from FreshBooks"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "Bring over your clients, invoices, payments and expenses from FreshBooks CSV exports. You see a preview first, a safety backup is saved, and anything already here is skipped."), React.createElement(Btn, { "data-fbopen": true, onClick: () => setFbOpen(true) }, React.createElement(Ico, { n: "download", size: 16 }), " Import from FreshBooks"), React.createElement(Btn, { "data-bkopen": true, onClick: () => setBkOpen(true), style: { marginTop: 8 } }, React.createElement(Ico, { n: "download", size: 16 }), " Import bank statement")), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Expense sub-categories"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "Each expense has a Type (Auto, Office, Contractors\u2026) and a sub-category (Gas, Software\u2026). Hide the sub-categories you do not use so the list stays short."), React.createElement(Btn, { "data-subsettings": true, onClick: () => setSubOpen(true) }, "Show or hide sub-categories")), subOpen && React.createElement(SubCatManager, { data, save, onClose: () => setSubOpen(false) }), fbOpen && React.createElement(FreshBooksImport, { data, save, onClose: () => setFbOpen(false) }), bkOpen && React.createElement(BankImport, { data, save, onClose: () => setBkOpen(false) }), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Backup"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "Download a copy of all clients, invoices and expenses. Do this regularly. Receipt photos are stored separately and kept as links."), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, React.createElement(Btn, { onClick: backup }, React.createElement(Ico, { n: "download", size: 16 }), " Download"), React.createElement("label", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, border: `1px solid ${T.line2}`, borderRadius: 8, color: T.mid, fontWeight: 700, fontSize: 14, cursor: "pointer", minHeight: 44 } }, "Restore", React.createElement("input", { type: "file", accept: "application/json", style: { display: "none" }, onChange: (e) => e.target.files[0] && restore(e.target.files[0]) }))), msg && React.createElement("div", { style: { fontSize: 13, color: T.amber, marginTop: 10 } }, msg)), React.createElement(Card, { style: { marginBottom: 14 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, marginBottom: 4 } }, "Automatic backups"), React.createElement("div", { style: { fontSize: 13, color: T.dim, marginBottom: 12, lineHeight: 1.5 } }, "A copy is saved every time you finish a session (lock the app or switch away after making changes). The last 31 days are kept, one per day."), snaps === null ? React.createElement("div", { style: { fontSize: 13, color: T.faint } }, "Loading\u2026") : snaps.filter((s) => s.counts).length === 0 ? React.createElement("div", { style: { fontSize: 13, color: T.faint } }, "No automatic backups yet.") : snaps.filter((s) => s.counts).map((s) => React.createElement("div", { key: s.key, style: { display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.line}` } }, React.createElement("div", { style: { flex: 1, minWidth: 0 } }, React.createElement("div", { style: { fontSize: 14, color: T.text, fontWeight: 600 } }, new Date(s.updated_at).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), s.key === "pvb-backup-pre-restore" ? " (before last restore)" : ""), React.createElement("div", { style: { fontSize: 12, color: T.faint } }, s.counts.customers, " clients \xB7 ", s.counts.invoices, " invoices \xB7 ", s.counts.expenses, " expenses")), React.createElement(Btn, { onClick: () => setRst(s), style: { minHeight: 36, padding: "6px 12px", fontSize: 13 } }, "Restore")))), rst && React.createElement(Confirm, { msg: `Replace everything with the backup from ${new Date(rst.updated_at).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}? Anything entered since then will be replaced. Your current data is saved first so you can undo this.`, label: "Restore", onNo: () => setRst(null), onYes: () => restoreSnap(rst) }), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, React.createElement(Btn, { onClick: reload }, React.createElement(Ico, { n: "refresh", size: 16 }), " Refresh data"), React.createElement(Btn, { kind: "danger", onClick: lock }, React.createElement(Ico, { n: "lock", size: 16 }), " Lock")));
 }
 
 // ── App shell ────────────────────────────────────────────────────────────────
