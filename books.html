@@ -1967,7 +1967,7 @@ function invoiceEmailHtml(_ref) {
   var rows = inv.lines.filter(function (l) {
     return l.desc || l.rate;
   }).map(function (l) {
-    return "<tr><td style=\"padding:10px 8px 10px 0;border-bottom:1px solid #ddd;vertical-align:top\">".concat(esc(l.desc), "</td><td align=\"right\" style=\"padding:10px 0;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money(parseFloat(l.rate) || 0)).concat(inv.taxOn ? '<br><span style="font-size:11px">+HST</span>' : "", "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(esc(l.qty), "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), "</td></tr>");
+    return "<tr><td style=\"padding:10px 8px 10px 0;border-bottom:1px solid #ddd;vertical-align:top\">".concat(esc(l.desc).replace(/\n/g, "<br>"), "</td><td align=\"right\" style=\"padding:10px 0;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money(parseFloat(l.rate) || 0)).concat(inv.taxOn ? '<br><span style="font-size:11px">+HST</span>' : "", "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(esc(l.qty), "</td><td align=\"right\" style=\"padding:10px 0 10px 14px;border-bottom:1px solid #ddd;vertical-align:top\">").concat(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), "</td></tr>");
   }).join("");
   var tot = function tot(label, val) {
     var extra = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : "";
@@ -2198,7 +2198,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "5";
+var BOOKS_BUILD = "6";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -2404,6 +2404,12 @@ function Ico(_ref5) {
 }
 
 // ── UI primitives ────────────────────────────────────────────────────────────
+var fitTA = function fitTA(el) {
+  if (el && el.style) {
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + 2 + "px";
+  }
+};
 var inputStyle = {
   width: "100%",
   background: T.bg,
@@ -5539,14 +5545,23 @@ function InvoiceEditor(_ref) {
         padding: 12,
         marginBottom: 8
       }
-    }, React.createElement("input", {
+    }, React.createElement("textarea", {
+      "data-linedesc": true,
+      rows: 1,
+      ref: fitTA,
+      onInput: function onInput(e) {
+        return fitTA(e.target);
+      },
       value: l.desc,
       onChange: function onChange(e) {
         return setLine(l.id, "desc", e.target.value);
       },
       placeholder: "Description (e.g. Weekly lawn maintenance)",
       style: _objectSpread(_objectSpread({}, inputStyle), {}, {
-        marginBottom: 8
+        marginBottom: 8,
+        resize: "none",
+        overflow: "hidden",
+        lineHeight: 1.4
       })
     }), React.createElement("div", {
       style: {
@@ -6438,7 +6453,8 @@ function InvoiceView(_ref) {
         }
       }, React.createElement("td", {
         style: {
-          padding: "12px 8px 12px 0"
+          padding: "12px 8px 12px 0",
+          whiteSpace: "pre-wrap"
         }
       }, l.desc), React.createElement("td", {
         style: {
@@ -17808,13 +17824,22 @@ function RecurringEditor(_ref) {
         marginBottom: 8,
         alignItems: "center"
       }
-    }, React.createElement("input", {
+    }, React.createElement("textarea", {
+      rows: 1,
+      ref: fitTA,
+      onInput: function onInput(e) {
+        return fitTA(e.target);
+      },
       value: l.desc,
       onChange: function onChange(e) {
         return setLine(l.id, "desc", e.target.value);
       },
       placeholder: "Description",
-      style: inputStyle
+      style: _objectSpread(_objectSpread({}, inputStyle), {}, {
+        resize: "none",
+        overflow: "hidden",
+        lineHeight: 1.4
+      })
     }), React.createElement("input", {
       value: l.qty,
       type: "number",
