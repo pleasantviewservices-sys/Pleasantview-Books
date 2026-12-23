@@ -2198,6 +2198,15 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
+var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
+  var y = yy(dateStr);
+  var mx = 0;
+  (invoices || []).forEach(function (i) {
+    var m = /^(\d{2})-(\d+)$/.exec(String(i && i.number || "").trim());
+    if (m && m[1] === y) mx = Math.max(mx, parseInt(m[2], 10));
+  });
+  return "".concat(y, "-").concat(String(Math.max(effNext(s, dateStr), mx + 1)).padStart(3, "0"));
+};
 function advanceCounter(s, number) {
   var m = /^(\d{2})-(\d+)$/.exec(String(number).trim());
   if (!m) return null;
@@ -5226,7 +5235,7 @@ function InvoiceEditor(_ref) {
     var _data$customers$, _TERMS$s$terms;
     return {
       id: uid(),
-      number: nextInvoiceNumber(s, todayStr()),
+      number: nextFreeNumber(s, todayStr(), data.invoices),
       customerId: ((_data$customers$ = data.customers[0]) === null || _data$customers$ === void 0 ? void 0 : _data$customers$.id) || "",
       issueDate: todayStr(),
       terms: s.terms,
@@ -15720,9 +15729,11 @@ function App() {
         return rest;
       }),
       id: uid(),
-      number: nextInvoiceNumber(s, todayStr()),
+      number: nextFreeNumber(s, todayStr(), data.invoices),
       status: "Draft",
       payments: [],
+      emails: [],
+      archived: false,
       issueDate: todayStr(),
       dueDate: addDays(todayStr(), (_TERMS$inv$terms = TERMS[inv.terms]) !== null && _TERMS$inv$terms !== void 0 ? _TERMS$inv$terms : 15),
       createdAt: new Date().toISOString(),
