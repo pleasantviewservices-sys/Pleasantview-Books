@@ -2207,6 +2207,16 @@ var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   });
   return "".concat(y, "-").concat(String(Math.max(effNext(s, dateStr), mx + 1)).padStart(3, "0"));
 };
+var invKey = function invKey(i) {
+  var m = /(\d{2})\s*-\s*(\d+)\s*$/.exec(String(i && i.number || "").trim());
+  if (m) return [parseInt(m[1], 10), parseInt(m[2], 10)];
+  return [parseInt(String(i && i.issueDate || "").slice(2, 4), 10) || 0, 0];
+};
+var invCmp = function invCmp(a, b) {
+  var x = invKey(a),
+    y = invKey(b);
+  return x[0] - y[0] || x[1] - y[1];
+};
 function advanceCounter(s, number) {
   var m = /^(\d{2})-(\d+)$/.exec(String(number).trim());
   if (!m) return null;
@@ -4314,9 +4324,7 @@ function InvoiceList(_ref) {
   }).filter(function (r) {
     return (f === "Archived" ? isArch(r.i) : !isArch(r.i) && (f === "All" || (f === "Follow-up" ? needsChase(r) : f === "Partial" ? r.s !== "Draft" && r.c.paid > 0 && r.c.balance > 0.005 : r.s === f))) && (!q || (custName(r.i.customerId) + r.i.number).toLowerCase().includes(q.toLowerCase()));
   }).sort(function (a, b) {
-    return (ord === "old" ? -1 : 1) * (String(b.i.number || "").localeCompare(String(a.i.number || ""), undefined, {
-      numeric: true
-    }) || (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id);
+    return (ord === "old" ? -1 : 1) * (invCmp(b.i, a.i) || (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || b.i.id - a.i.id);
   });
   var total = r2(rows.reduce(function (s, r) {
     return s + r.c.total;
@@ -7880,9 +7888,7 @@ function CustomerEditor(_ref) {
   })), invoices.filter(function (i) {
     return iShow === "All" || statusOf(i) === iShow;
   }).slice().sort(function (a, b) {
-    return (iOrd === "old" ? -1 : 1) * (String(b.number || "").localeCompare(String(a.number || ""), undefined, {
-      numeric: true
-    }) || (b.issueDate || "").localeCompare(a.issueDate || "") || b.id - a.id);
+    return (iOrd === "old" ? -1 : 1) * (invCmp(b, a) || (b.issueDate || "").localeCompare(a.issueDate || "") || b.id - a.id);
   }).map(function (i) {
     return React.createElement("div", {
       key: i.id,
