@@ -2239,7 +2239,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "10";
+var BOOKS_BUILD = "11";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -3575,765 +3575,87 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
-function Dashboard(_ref) {
-  var data = _ref.data,
-    go = _ref.go,
-    openInvoice = _ref.openInvoice,
-    ro = _ref.ro,
-    openRecurringDue = _ref.openRecurringDue;
-  var invoices = data.invoices,
-    expenses = data.expenses;
-  var _useState = useState(null),
-    _useState2 = _slicedToArray(_useState, 2),
-    bd = _useState2[0],
-    setBd = _useState2[1];
-  var recDue = (data.recurring || []).reduce(function (n, t) {
-    return n + dueDates(t).length;
-  }, 0);
-  var archC = archSet(data);
-  var rows = invoices.filter(function (i) {
-    return !i.archived && !archC[i.customerId];
-  }).map(function (i) {
-    return {
-      i: i,
-      c: calc(i),
-      s: statusOf(i)
-    };
-  });
-  var open = rows.filter(function (r) {
-    return r.s !== "Draft" && r.s !== "Paid";
-  });
-  var outstanding = r2(open.reduce(function (s, r) {
-    return s + r.c.balance;
+function Dashboard({ data, go, openInvoice, ro, openRecurringDue }) {
+  const { invoices, expenses } = data;
+  const [bd, setBd] = useState(null);
+  const recDue = (data.recurring || []).reduce((n, t) => n + dueDates(t).length, 0);
+  const archC = archSet(data);
+  const rows = invoices.filter((i) => !i.archived && !archC[i.customerId]).map((i) => ({ i, c: calc(i), s: statusOf(i) }));
+  const open = rows.filter((r) => r.s !== "Draft" && r.s !== "Paid");
+  const outstanding = r2(open.reduce((s, r) => s + r.c.balance, 0));
+  const overdueRows = rows.filter((r) => r.s === "Overdue");
+  const overdue = r2(overdueRows.reduce((s, r) => s + r.c.balance, 0));
+  const ytd = periodRange("ytd");
+  const received = r2(invoices.flatMap((i) => (i.payments || []).filter((p) => inRange(p.date, ytd))).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0));
+  const spent = r2(expenses.filter((e) => inRange(e.date, ytd)).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0));
+  const revNet = r2(invoices.reduce((t, i) => {
+    const c = calc(i);
+    const f = c.total > 0 ? c.net / c.total : 1;
+    return t + (i.payments || []).filter((p) => inRange(p.date, ytd)).reduce((a, p) => a + (parseFloat(p.amount) || 0) * f, 0);
   }, 0));
-  var overdueRows = rows.filter(function (r) {
-    return r.s === "Overdue";
-  });
-  var overdue = r2(overdueRows.reduce(function (s, r) {
-    return s + r.c.balance;
-  }, 0));
-  var ytd = periodRange("ytd");
-  var received = r2(invoices.flatMap(function (i) {
-    return (i.payments || []).filter(function (p) {
-      return inRange(p.date, ytd);
-    });
-  }).reduce(function (s, p) {
-    return s + (parseFloat(p.amount) || 0);
-  }, 0));
-  var spent = r2(expenses.filter(function (e) {
-    return inRange(e.date, ytd);
-  }).reduce(function (s, e) {
-    return s + (parseFloat(e.amount) || 0);
-  }, 0));
-  var revNet = r2(invoices.reduce(function (t, i) {
-    var c = calc(i);
-    var f = c.total > 0 ? c.net / c.total : 1;
-    return t + (i.payments || []).filter(function (p) {
-      return inRange(p.date, ytd);
-    }).reduce(function (a, p) {
-      return a + (parseFloat(p.amount) || 0) * f;
-    }, 0);
-  }, 0));
-  var expNet = r2(expenses.filter(function (e) {
-    return inRange(e.date, ytd);
-  }).reduce(function (t, e) {
-    return t + (parseFloat(e.amount) || 0) - (parseFloat(e.hst) || 0);
-  }, 0));
-  var profit = r2(revNet - expNet);
-  var margin = revNet > 0 ? Math.round(profit / revNet * 100) : null;
-  var months = [];
-  var now = new Date();
-  for (var k = 5; k >= 0; k--) {
-    var d = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    months.push({
-      key: "".concat(d.getFullYear(), "-").concat(pad(d.getMonth() + 1)),
-      label: d.toLocaleDateString("en-CA", {
-        month: "short"
-      }),
-      inc: 0,
-      exp: 0
-    });
+  const expNet = r2(expenses.filter((e) => inRange(e.date, ytd)).reduce((t, e) => t + (parseFloat(e.amount) || 0) - (parseFloat(e.hst) || 0), 0));
+  const profit = r2(revNet - expNet);
+  const margin = revNet > 0 ? Math.round(profit / revNet * 100) : null;
+  const months = [];
+  const now = new Date();
+  for (let k = 5; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+    months.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: d.toLocaleDateString("en-CA", { month: "short" }), inc: 0, exp: 0 });
   }
-  invoices.forEach(function (i) {
-    return (i.payments || []).forEach(function (p) {
-      var m = months.find(function (x) {
-        return x.key === monthKey(p.date || "");
-      });
-      if (m) m.inc += parseFloat(p.amount) || 0;
-    });
-  });
-  expenses.forEach(function (e) {
-    var m = months.find(function (x) {
-      return x.key === monthKey(e.date || "");
-    });
+  invoices.forEach((i) => (i.payments || []).forEach((p) => {
+    const m = months.find((x) => x.key === monthKey(p.date || ""));
+    if (m) m.inc += parseFloat(p.amount) || 0;
+  }));
+  expenses.forEach((e) => {
+    const m = months.find((x) => x.key === monthKey(e.date || ""));
     if (m) m.exp += parseFloat(e.amount) || 0;
   });
-  var maxV = Math.max.apply(null, [1].concat(months.flatMap(function (m) {
-    return [m.inc, m.exp];
-  })));
-  var recent = rows.filter(function (r) {
-    return !r.i.archived;
-  }).sort(function (a, b) {
-    return (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || (b.i.createdAt || "").localeCompare(a.i.createdAt || "") || b.i.id - a.i.id;
-  }).slice(0, 5);
-  var custName = function custName(id) {
-    return custLabel(data.customers.find(function (c) {
-      return c.id === id;
-    })) || "No client";
-  };
-  var Stat = function Stat(_ref2) {
-    var label = _ref2.label,
-      value = _ref2.value,
-      color = _ref2.color,
-      sub = _ref2.sub,
-      onClick = _ref2.onClick;
-    return React.createElement(Card, {
-      onClick: onClick,
-      style: {
-        cursor: onClick ? "pointer" : "default",
-        padding: 14
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 11,
-        fontWeight: 700,
-        color: T.dim,
-        textTransform: "uppercase",
-        letterSpacing: "0.06em"
-      }
-    }, label), React.createElement("div", {
-      style: {
-        fontSize: 24,
-        fontWeight: 700,
-        color: color,
-        margin: "6px 0 2px",
-        fontVariantNumeric: "tabular-nums",
-        letterSpacing: "-0.02em"
-      }
-    }, value), sub && React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.faint
-      }
-    }, sub));
-  };
-  var W = 320,
-    Hh = 130,
-    bw = 14;
-  return React.createElement("div", null, React.createElement(H, {
-    title: "Dashboard",
-    sub: data.settings.businessName,
-    right: ro ? null : React.createElement(Btn, {
-      kind: "primary",
-      onClick: function onClick() {
-        return go("new-invoice");
-      }
-    }, React.createElement(Ico, {
-      n: "plus",
-      size: 16,
-      sw: 2.4
-    }), " Invoice")
-  }), !ro && recDue > 0 && React.createElement("div", {
-    onClick: openRecurringDue,
-    style: {
-      cursor: "pointer",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: 10,
-      background: "rgba(251,191,36,0.1)",
-      border: "1px solid rgba(251,191,36,0.35)",
-      borderRadius: 12,
-      padding: "12px 14px",
-      marginBottom: 14
-    }
-  }, React.createElement("div", null, React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.amber
-    }
-  }, recDue, " recurring invoice", recDue > 1 ? "s are" : " is", " ready"), React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.dim
-    }
-  }, "Review and create them in one tap")), React.createElement("span", {
-    style: {
-      color: T.amber,
-      fontWeight: 700
-    }
-  }, "Review")), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
-      gap: 10,
-      marginBottom: 16
-    }
-  }, React.createElement(Stat, {
-    label: "Outstanding",
-    value: money(outstanding),
-    color: T.amber,
-    sub: "".concat(open.length, " open invoice").concat(open.length === 1 ? "" : "s"),
-    onClick: function onClick() {
-      return setBd("outstanding");
-    }
-  }), React.createElement(Stat, {
-    label: "Overdue",
-    value: money(overdue),
-    color: overdue > 0 ? T.red : T.mid,
-    sub: "".concat(overdueRows.length, " overdue"),
-    onClick: function onClick() {
-      return setBd("overdue");
-    }
-  }), React.createElement(Stat, {
-    label: "Received ".concat(fyLabel()),
-    value: money(received),
-    color: T.green,
-    sub: "By client",
-    onClick: function onClick() {
-      return setBd("received");
-    }
-  }), React.createElement(Stat, {
-    label: "Expenses ".concat(fyLabel()),
-    value: money(spent),
-    color: T.orange,
-    sub: "By category",
-    onClick: function onClick() {
-      return setBd("expenses");
-    }
-  })), function () {
-    var chase = rows.filter(needsChase).sort(function (a, b) {
-      return daysBetween(b.i.dueDate || todayStr(), todayStr()) - daysBetween(a.i.dueDate || todayStr(), todayStr());
-    });
+  const maxV = Math.max.apply(null, [1].concat(months.flatMap((m) => [m.inc, m.exp])));
+  const recent = rows.filter((r) => !r.i.archived).sort((a, b) => (b.i.issueDate || "").localeCompare(a.i.issueDate || "") || (b.i.createdAt || "").localeCompare(a.i.createdAt || "") || b.i.id - a.i.id).slice(0, 5);
+  const custName = (id) => custLabel(data.customers.find((c) => c.id === id)) || "No client";
+  const Stat = ({ label, value, color, sub, onClick }) => React.createElement(Card, { onClick, style: { cursor: onClick ? "pointer" : "default", padding: 14 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em" } }, label), React.createElement("div", { style: { fontSize: 24, fontWeight: 700, color, margin: "6px 0 2px", fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em" } }, value), sub && React.createElement("div", { style: { fontSize: 12, color: T.faint } }, sub));
+  const W = 320, Hh = 130, bw = 14;
+  return React.createElement("div", null, React.createElement(H, { title: "Dashboard", sub: data.settings.businessName, right: ro ? null : React.createElement(Btn, { kind: "primary", onClick: () => go("new-invoice") }, React.createElement(Ico, { n: "plus", size: 16, sw: 2.4 }), " Invoice") }), !ro && recDue > 0 && React.createElement("div", { onClick: openRecurringDue, style: { cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.35)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 } }, React.createElement("div", null, React.createElement("div", { style: { fontWeight: 700, color: T.amber } }, recDue, " recurring invoice", recDue > 1 ? "s are" : " is", " ready"), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, "Review and create them in one tap")), React.createElement("span", { style: { color: T.amber, fontWeight: 700 } }, "Review")), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 16 } }, React.createElement(Stat, { label: "Outstanding", value: money(outstanding), color: T.amber, sub: `${open.length} open invoice${open.length === 1 ? "" : "s"}`, onClick: () => setBd("outstanding") }), React.createElement(Stat, { label: "Overdue", value: money(overdue), color: overdue > 0 ? T.red : T.mid, sub: `${overdueRows.length} overdue`, onClick: () => setBd("overdue") }), React.createElement(Stat, { label: `Received ${fyLabel()}`, value: money(received), color: T.green, sub: "By client", onClick: () => setBd("received") }), React.createElement(Stat, { label: `Expenses ${fyLabel()}`, value: money(spent), color: T.orange, sub: "By category", onClick: () => setBd("expenses") })), React.createElement(Card, { style: { marginBottom: 16 } }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 } }, React.createElement("div", null, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em" } }, "Profit to date \xB7 ", fyLabel()), React.createElement("div", { style: { fontSize: 12, color: T.faint, marginTop: 2 } }, "Since ", fmtDate(ytd[0]), " \xB7 before HST")), React.createElement("div", { style: { textAlign: "right" } }, React.createElement("div", { style: { fontSize: 28, fontWeight: 700, color: profit >= 0 ? T.green : T.red, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em" } }, profit < 0 ? "-" : "", money(Math.abs(profit))), margin !== null && React.createElement("div", { style: { fontSize: 12, color: T.dim } }, margin, "% margin"))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.line}` } }, React.createElement("div", { onClick: () => setBd("received"), style: { cursor: "pointer" } }, React.createElement("div", { style: { fontSize: 12, color: T.dim } }, "Revenue"), React.createElement("div", { style: { fontWeight: 700, color: T.text, fontVariantNumeric: "tabular-nums" } }, money(revNet))), React.createElement("div", { onClick: () => setBd("expenses"), style: { cursor: "pointer" } }, React.createElement("div", { style: { fontSize: 12, color: T.dim } }, "Expenses"), React.createElement("div", { style: { fontWeight: 700, color: T.text, fontVariantNumeric: "tabular-nums" } }, money(expNet))))), React.createElement(Card, { style: { marginBottom: 16 } }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 } }, React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text } }, "Income vs expenses"), React.createElement("div", { style: { fontSize: 11, color: T.dim, display: "flex", gap: 12 } }, React.createElement("span", null, React.createElement("span", { style: { color: T.green } }, "\u25A0"), " Received"), React.createElement("span", null, React.createElement("span", { style: { color: T.orange } }, "\u25A0"), " Spent"))), React.createElement("svg", { viewBox: `0 0 ${W} ${Hh + 22}`, style: { width: "100%", height: "auto", display: "block" }, role: "img", "aria-label": "Income versus expenses, last six months" }, [0, 0.5, 1].map((f) => React.createElement("line", { key: f, x1: "0", x2: W, y1: Hh - f * (Hh - 14), y2: Hh - f * (Hh - 14), stroke: T.line, strokeWidth: "1" })), months.map((m, i) => {
+    const x = 12 + i * (W - 24) / 6 + 6;
+    const hi = m.inc / maxV * (Hh - 14), he = m.exp / maxV * (Hh - 14);
+    return React.createElement("g", { key: m.key }, React.createElement("rect", { x, y: Hh - hi, width: bw, height: Math.max(hi, 0), rx: "2", fill: T.green }), React.createElement("rect", { x: x + bw + 3, y: Hh - he, width: bw, height: Math.max(he, 0), rx: "2", fill: T.orange }), React.createElement("text", { x: x + bw + 1.5, y: Hh + 15, textAnchor: "middle", fontSize: "10", fill: T.dim }, m.label));
+  }))), React.createElement("div", { style: { fontSize: 13, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.07em", margin: "4px 0 10px" } }, "Recent invoices"), recent.length === 0 ? React.createElement(Empty, { icon: "file", title: "No invoices yet", sub: "Tap + Invoice to create your first one." }) : React.createElement("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 } }, recent.map(({ i, c, s }) => React.createElement(Card, { key: i.id, onClick: () => openInvoice(i.id), style: { cursor: "pointer", padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } }, React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, custName(i.customerId)), React.createElement("div", { style: { fontSize: 12, color: T.dim, marginTop: 2 } }, i.number, " \xB7 due ", fmtDate(i.dueDate))), React.createElement("div", { style: { textAlign: "right", flexShrink: 0 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, fontVariantNumeric: "tabular-nums" } }, money(c.total)), React.createElement("div", { style: { marginTop: 4 } }, React.createElement(Badge, { s })))))), (() => {
+    const chase = rows.filter(needsChase).sort((a, b) => daysBetween(b.i.dueDate || todayStr(), todayStr()) - daysBetween(a.i.dueDate || todayStr(), todayStr()));
     if (!chase.length) return null;
-    var tot = r2(chase.reduce(function (t, r) {
-      return t + r.c.balance;
-    }, 0));
-    return React.createElement(Card, {
-      style: {
-        marginBottom: 16,
-        borderColor: "rgba(239,68,68,0.35)"
-      }
-    }, React.createElement("div", {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "baseline",
-        gap: 10,
-        marginBottom: 6
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 11,
-        fontWeight: 700,
-        color: T.red,
-        textTransform: "uppercase",
-        letterSpacing: "0.06em"
-      }
-    }, "Needs follow-up"), React.createElement("div", {
-      style: {
-        fontSize: 13,
-        color: T.mid,
-        fontVariantNumeric: "tabular-nums"
-      }
-    }, chase.length, " invoice", chase.length === 1 ? "" : "s", " \xB7 ", money(tot))), chase.slice(0, 5).map(function (_ref3) {
-      var i = _ref3.i,
-        c = _ref3.c,
-        s = _ref3.s;
-      var d = daysBetween(i.dueDate || todayStr(), todayStr());
-      return React.createElement("div", {
-        key: i.id,
-        onClick: function onClick() {
-          return openInvoice(i.id);
-        },
-        style: {
-          cursor: "pointer",
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 10,
-          padding: "9px 0",
-          borderTop: "1px solid ".concat(T.line)
-        }
-      }, React.createElement("div", {
-        style: {
-          minWidth: 0
-        }
-      }, React.createElement("div", {
-        style: {
-          fontWeight: 700,
-          color: T.text,
-          fontSize: 14,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap"
-        }
-      }, custName(i.customerId)), React.createElement("div", {
-        style: {
-          fontSize: 12,
-          color: s === "Overdue" ? T.red : T.dim
-        }
-      }, i.number, " \xB7 ", s === "Overdue" ? "".concat(d, " day").concat(d === 1 ? "" : "s", " overdue") : "due ".concat(fmtDate(i.dueDate)), c.paid > 0 ? " · partly paid" : "")), React.createElement("div", {
-        style: {
-          textAlign: "right",
-          flexShrink: 0
-        }
-      }, React.createElement("div", {
-        style: {
-          fontWeight: 700,
-          color: T.text,
-          fontVariantNumeric: "tabular-nums"
-        }
-      }, money(c.balance)), c.paid > 0 && React.createElement("div", {
-        style: {
-          fontSize: 11,
-          color: T.faint
-        }
-      }, "of ", money(c.total))));
-    }), chase.length > 5 && React.createElement("div", {
-      onClick: function onClick() {
-        return go("invoices-followup");
-      },
-      style: {
-        cursor: "pointer",
-        color: T.green,
-        fontWeight: 700,
-        fontSize: 13,
-        paddingTop: 10,
-        borderTop: "1px solid ".concat(T.line)
-      }
-    }, "See all ", chase.length));
-  }(), React.createElement(Card, {
-    style: {
-      marginBottom: 16
-    }
-  }, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "baseline",
-      gap: 10
-    }
-  }, React.createElement("div", null, React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.dim,
-      textTransform: "uppercase",
-      letterSpacing: "0.06em"
-    }
-  }, "Profit to date \xB7 ", fyLabel()), React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.faint,
-      marginTop: 2
-    }
-  }, "Since ", fmtDate(ytd[0]), " \xB7 before HST")), React.createElement("div", {
-    style: {
-      textAlign: "right"
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 28,
-      fontWeight: 700,
-      color: profit >= 0 ? T.green : T.red,
-      fontVariantNumeric: "tabular-nums",
-      letterSpacing: "-0.02em"
-    }
-  }, profit < 0 ? "-" : "", money(Math.abs(profit))), margin !== null && React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.dim
-    }
-  }, margin, "% margin"))), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: 10,
-      marginTop: 12,
-      paddingTop: 12,
-      borderTop: "1px solid ".concat(T.line)
-    }
-  }, React.createElement("div", {
-    onClick: function onClick() {
-      return setBd("received");
-    },
-    style: {
-      cursor: "pointer"
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.dim
-    }
-  }, "Revenue"), React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      fontVariantNumeric: "tabular-nums"
-    }
-  }, money(revNet))), React.createElement("div", {
-    onClick: function onClick() {
-      return setBd("expenses");
-    },
-    style: {
-      cursor: "pointer"
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: T.dim
-    }
-  }, "Expenses"), React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      color: T.text,
-      fontVariantNumeric: "tabular-nums"
-    }
-  }, money(expNet))))), React.createElement(Card, {
-    style: {
-      marginBottom: 16
-    }
-  }, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "baseline",
-      marginBottom: 10
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 14,
-      fontWeight: 700,
-      color: T.text
-    }
-  }, "Income vs expenses"), React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: T.dim,
-      display: "flex",
-      gap: 12
-    }
-  }, React.createElement("span", null, React.createElement("span", {
-    style: {
-      color: T.green
-    }
-  }, "\u25A0"), " Received"), React.createElement("span", null, React.createElement("span", {
-    style: {
-      color: T.orange
-    }
-  }, "\u25A0"), " Spent"))), React.createElement("svg", {
-    viewBox: "0 0 ".concat(W, " ").concat(Hh + 22),
-    style: {
-      width: "100%",
-      height: "auto",
-      display: "block"
-    },
-    role: "img",
-    "aria-label": "Income versus expenses, last six months"
-  }, [0, 0.5, 1].map(function (f) {
-    return React.createElement("line", {
-      key: f,
-      x1: "0",
-      x2: W,
-      y1: Hh - f * (Hh - 14),
-      y2: Hh - f * (Hh - 14),
-      stroke: T.line,
-      strokeWidth: "1"
-    });
-  }), months.map(function (m, i) {
-    var x = 12 + i * (W - 24) / 6 + 6;
-    var hi = m.inc / maxV * (Hh - 14),
-      he = m.exp / maxV * (Hh - 14);
-    return React.createElement("g", {
-      key: m.key
-    }, React.createElement("rect", {
-      x: x,
-      y: Hh - hi,
-      width: bw,
-      height: Math.max(hi, 0),
-      rx: "2",
-      fill: T.green
-    }), React.createElement("rect", {
-      x: x + bw + 3,
-      y: Hh - he,
-      width: bw,
-      height: Math.max(he, 0),
-      rx: "2",
-      fill: T.orange
-    }), React.createElement("text", {
-      x: x + bw + 1.5,
-      y: Hh + 15,
-      textAnchor: "middle",
-      fontSize: "10",
-      fill: T.dim
-    }, m.label));
-  }))), React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 700,
-      color: T.dim,
-      textTransform: "uppercase",
-      letterSpacing: "0.07em",
-      margin: "4px 0 10px"
-    }
-  }, "Recent invoices"), recent.length === 0 ? React.createElement(Empty, {
-    icon: "file",
-    title: "No invoices yet",
-    sub: "Tap + Invoice to create your first one."
-  }) : React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "minmax(0, 1fr)",
-      gap: 8
-    }
-  }, recent.map(function (_ref4) {
-    var i = _ref4.i,
-      c = _ref4.c,
-      s = _ref4.s;
-    return React.createElement(Card, {
-      key: i.id,
-      onClick: function onClick() {
-        return openInvoice(i.id);
-      },
-      style: {
-        cursor: "pointer",
-        padding: 14,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 10
-      }
-    }, React.createElement("div", {
-      style: {
-        minWidth: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        fontWeight: 700,
-        color: T.text,
-        fontSize: 15,
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap"
-      }
-    }, custName(i.customerId)), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.dim,
-        marginTop: 2
-      }
-    }, i.number, " \xB7 due ", fmtDate(i.dueDate))), React.createElement("div", {
-      style: {
-        textAlign: "right",
-        flexShrink: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        fontWeight: 700,
-        color: T.text,
-        fontVariantNumeric: "tabular-nums"
-      }
-    }, money(c.total)), React.createElement("div", {
-      style: {
-        marginTop: 4
-      }
-    }, React.createElement(Badge, {
-      s: s
-    }))));
-  })), bd && function () {
-    var openInv = function openInv(id) {
+    const tot = r2(chase.reduce((t, r) => t + r.c.balance, 0));
+    return React.createElement(Card, { style: { marginTop: 16, marginBottom: 16, borderColor: "rgba(239,68,68,0.35)" } }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 6 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.red, textTransform: "uppercase", letterSpacing: "0.06em" } }, "Needs follow-up"), React.createElement("div", { style: { fontSize: 13, color: T.mid, fontVariantNumeric: "tabular-nums" } }, chase.length, " invoice", chase.length === 1 ? "" : "s", " \xB7 ", money(tot))), chase.slice(0, 5).map(({ i, c, s }) => {
+      const d = daysBetween(i.dueDate || todayStr(), todayStr());
+      return React.createElement("div", { key: i.id, onClick: () => openInvoice(i.id), style: { cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: `1px solid ${T.line}` } }, React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, custName(i.customerId)), React.createElement("div", { style: { fontSize: 12, color: s === "Overdue" ? T.red : T.dim } }, i.number, " \xB7 ", s === "Overdue" ? `${d} day${d === 1 ? "" : "s"} overdue` : `due ${fmtDate(i.dueDate)}`, c.paid > 0 ? " \xB7 partly paid" : "")), React.createElement("div", { style: { textAlign: "right", flexShrink: 0 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, fontVariantNumeric: "tabular-nums" } }, money(c.balance)), c.paid > 0 && React.createElement("div", { style: { fontSize: 11, color: T.faint } }, "of ", money(c.total))));
+    }), chase.length > 5 && React.createElement("div", { onClick: () => go("invoices-followup"), style: { cursor: "pointer", color: T.green, fontWeight: 700, fontSize: 13, paddingTop: 10, borderTop: `1px solid ${T.line}` } }, "See all ", chase.length));
+  })(), bd && (() => {
+    const openInv = (id) => {
       setBd(null);
       openInvoice(id);
     };
-    var invRows = function invRows(list) {
-      return list.map(function (r) {
-        return {
-          label: custName(r.i.customerId),
-          amount: r.c.balance,
-          item: r
-        };
-      }).filter(function (x) {
-        return x.amount > 0.005;
-      });
-    };
-    var invGroups = function invGroups(list) {
-      return groupBy(invRows(list).map(function (x) {
-        return {
-          label: custName(x.item.i.customerId),
-          amount: x.amount,
-          sub: x.item.s === "Overdue" ? "due ".concat(fmtDate(x.item.i.dueDate), " \xB7 ").concat(daysBetween(x.item.i.dueDate, todayStr()), " days overdue") : "due ".concat(fmtDate(x.item.i.dueDate)),
-          subColor: x.item.s === "Overdue" ? T.red : undefined,
-          onClick: function onClick() {
-            return openInv(x.item.i.id);
-          },
-          name: x.item.i.number + (x.item.c.paid > 0 ? " (of ".concat(money(x.item.c.total), ")") : "")
-        };
-      }), function (r) {
-        return r.label;
-      }).map(function (g) {
-        return _objectSpread(_objectSpread({}, g), {}, {
-          items: g.items.map(function (it) {
-            return _objectSpread(_objectSpread({}, it), {}, {
-              label: it.name
-            });
-          })
-        });
-      });
-    };
-    var goBtn = function goBtn(t, label) {
-      return React.createElement(Btn, {
-        onClick: function onClick() {
-          setBd(null);
-          go(t);
-        },
-        style: {
-          flex: 1
-        }
-      }, label);
-    };
+    const invRows = (list) => list.map((r) => ({ label: custName(r.i.customerId), amount: r.c.balance, item: r })).filter((x) => x.amount > 5e-3);
+    const invGroups = (list) => groupBy(invRows(list).map((x) => ({ label: custName(x.item.i.customerId), amount: x.amount, sub: x.item.s === "Overdue" ? `due ${fmtDate(x.item.i.dueDate)} \xB7 ${daysBetween(x.item.i.dueDate, todayStr())} days overdue` : `due ${fmtDate(x.item.i.dueDate)}`, subColor: x.item.s === "Overdue" ? T.red : void 0, onClick: () => openInv(x.item.i.id), name: x.item.i.number + (x.item.c.paid > 0 ? ` (of ${money(x.item.c.total)})` : "") })), (r) => r.label).map((g2) => ({ ...g2, items: g2.items.map((it) => ({ ...it, label: it.name })) }));
+    const goBtn = (t, label) => React.createElement(Btn, { onClick: () => {
+      setBd(null);
+      go(t);
+    }, style: { flex: 1 } }, label);
     if (bd === "outstanding") {
-      var _g = invGroups(open);
-      return React.createElement(Breakdown, {
-        title: "Outstanding",
-        sub: "Unpaid balance by client",
-        groups: _g,
-        total: outstanding,
-        color: T.amber,
-        onClose: function onClose() {
-          return setBd(null);
-        },
-        footer: goBtn("invoices", "View all invoices")
-      });
+      const g2 = invGroups(open);
+      return React.createElement(Breakdown, { title: "Outstanding", sub: "Unpaid balance by client", groups: g2, total: outstanding, color: T.amber, onClose: () => setBd(null), footer: goBtn("invoices", "View all invoices") });
     }
     if (bd === "overdue") {
-      var _g2 = invGroups(overdueRows);
-      return React.createElement(Breakdown, {
-        title: "Overdue",
-        sub: "Past due, by client",
-        groups: _g2,
-        total: overdue,
-        color: T.red,
-        onClose: function onClose() {
-          return setBd(null);
-        },
-        footer: goBtn("invoices", "View all invoices")
-      });
+      const g2 = invGroups(overdueRows);
+      return React.createElement(Breakdown, { title: "Overdue", sub: "Past due, by client", groups: g2, total: overdue, color: T.red, onClose: () => setBd(null), footer: goBtn("invoices", "View all invoices") });
     }
     if (bd === "received") {
-      var pays = invoices.flatMap(function (i) {
-        return (i.payments || []).filter(function (p) {
-          return inRange(p.date, ytd);
-        }).map(function (p) {
-          return {
-            label: custName(i.customerId),
-            amount: parseFloat(p.amount) || 0,
-            name: "".concat(i.number, " \xB7 ").concat(p.method),
-            sub: fmtDate(p.date),
-            onClick: function onClick() {
-              return openInv(i.id);
-            }
-          };
-        });
-      });
-      var _g3 = groupBy(pays, function (r) {
-        return r.label;
-      }).map(function (x) {
-        return _objectSpread(_objectSpread({}, x), {}, {
-          items: x.items.map(function (it) {
-            return _objectSpread(_objectSpread({}, it), {}, {
-              label: it.name
-            });
-          })
-        });
-      });
-      return React.createElement(Breakdown, {
-        title: "Received ".concat(fyLabel()),
-        sub: "Payments by client, ".concat(fmtDate(ytd[0]), " to today"),
-        groups: _g3,
-        total: received,
-        color: T.green,
-        onClose: function onClose() {
-          return setBd(null);
-        },
-        footer: goBtn("reports", "Open reports")
-      });
+      const pays = invoices.flatMap((i) => (i.payments || []).filter((p) => inRange(p.date, ytd)).map((p) => ({ label: custName(i.customerId), amount: parseFloat(p.amount) || 0, name: `${i.number} \xB7 ${p.method}`, sub: fmtDate(p.date), onClick: () => openInv(i.id) })));
+      const g2 = groupBy(pays, (r) => r.label).map((x) => ({ ...x, items: x.items.map((it) => ({ ...it, label: it.name })) }));
+      return React.createElement(Breakdown, { title: `Received ${fyLabel()}`, sub: `Payments by client, ${fmtDate(ytd[0])} to today`, groups: g2, total: received, color: T.green, onClose: () => setBd(null), footer: goBtn("reports", "Open reports") });
     }
-    var ex = expenses.filter(function (e) {
-      return inRange(e.date, ytd);
-    }).map(function (e) {
-      return {
-        label: e.category,
-        amount: parseFloat(e.amount) || 0,
-        name: e.vendor || e.category,
-        sub: fmtDate(e.date)
-      };
-    });
-    var g = groupBy(ex, function (r) {
-      return r.label;
-    }).map(function (x) {
-      return _objectSpread(_objectSpread({}, x), {}, {
-        items: x.items.map(function (it) {
-          return _objectSpread(_objectSpread({}, it), {}, {
-            label: it.name
-          });
-        })
-      });
-    });
-    return React.createElement(Breakdown, {
-      title: "Expenses ".concat(fyLabel()),
-      sub: "By category, ".concat(fmtDate(ytd[0]), " to today"),
-      groups: g,
-      total: spent,
-      color: T.orange,
-      onClose: function onClose() {
-        return setBd(null);
-      },
-      footer: goBtn("expenses", "Open expenses")
-    });
-  }());
+    const ex = expenses.filter((e) => inRange(e.date, ytd)).map((e) => ({ label: e.category, amount: parseFloat(e.amount) || 0, name: e.vendor || e.category, sub: fmtDate(e.date) }));
+    const g = groupBy(ex, (r) => r.label).map((x) => ({ ...x, items: x.items.map((it) => ({ ...it, label: it.name })) }));
+    return React.createElement(Breakdown, { title: `Expenses ${fyLabel()}`, sub: `By category, ${fmtDate(ytd[0])} to today`, groups: g, total: spent, color: T.orange, onClose: () => setBd(null), footer: goBtn("expenses", "Open expenses") });
+  })());
 }
-
-// ── Invoices ─────────────────────────────────────────────────────────────────
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
 function InvoiceList(_ref) {
   var data = _ref.data,
     openInvoice = _ref.openInvoice,
