@@ -2263,7 +2263,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "18";
+var BOOKS_BUILD = "19";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -5567,7 +5567,7 @@ function InvoiceView({ data, inv, ro, onRecurring, onEdit, onUpdate, onDelete, o
   return React.createElement(Sheet, { title: inv.number, onClose, wide: true }, React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 } }, React.createElement(Badge, { s: st }), inv.archived && React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: T.amber, border: `1px solid ${T.amber}`, borderRadius: 6, padding: "2px 8px", alignSelf: "center" } }, "ARCHIVED"), React.createElement("span", { style: { fontSize: 13, color: T.dim, alignSelf: "center" } }, c.balance > 0 && st !== "Draft" ? `${money(c.balance)} outstanding` : "")), toast && React.createElement("div", { style: { background: "rgba(120,180,60,0.12)", border: "1px solid rgba(120,180,60,0.35)", color: T.green, borderRadius: 8, padding: "9px 12px", fontSize: 13, marginBottom: 12 } }, toast), (inv.emails || []).length > 0 && React.createElement("div", { style: { fontSize: 12, color: T.dim, marginBottom: 12 } }, (inv.emails || []).slice(-3).map((x, i) => React.createElement("div", { key: i }, x.kind === "reminder" ? "Reminder" : "Emailed", " to ", x.to, " \xB7 ", new Date(x.at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })))), React.createElement(ActionMenu, { items: [
     { label: "Preview", icon: "file", onClick: () => setPrev(true) },
     !ro && inv.status === "Draft" && { label: "Mark sent", icon: "check", onClick: () => onUpdate({ ...inv, status: "Sent", sentAt: (new Date()).toISOString() }) },
-    !ro && inv.status !== "Draft" && c.balance > 5e-3 && { label: "Payment", icon: "plus", onClick: () => setPay(true) },
+    !ro && c.balance > 5e-3 && { label: "Payment", icon: "plus", onClick: () => setPay(true) },
     !ro && { label: "Email", icon: "mail", onClick: () => setEm("invoice") },
     !ro && st === "Overdue" && { label: "Reminder", icon: "mail", onClick: () => setEm("reminder") },
     { label: "Print", icon: "print", onClick: () => window.print() },
@@ -5578,7 +5578,7 @@ function InvoiceView({ data, inv, ro, onRecurring, onEdit, onUpdate, onDelete, o
     !ro && inv.status !== "Draft" && { label: "Back to draft", onClick: () => onUpdate({ ...inv, status: "Draft" }) },
     !ro && { label: "Delete", icon: "trash", kind: "danger", onClick: () => setDel(true) }
   ] }), prev && React.createElement(Sheet, { title: "Preview", onClose: () => setPrev(false), wide: true }, React.createElement(InvoicePagePreview, { args: { inv, cust, s, c } })), React.createElement(InvoiceSheet, { s, cust, inv, c }), (inv.payments || []).length > 0 && React.createElement("div", { style: { marginTop: 18 } }, React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 } }, "Payments"), inv.payments.map((p) => React.createElement("div", { key: p.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: T.card2, border: `1px solid ${T.line}`, borderRadius: 8, padding: "10px 12px", marginBottom: 6 } }, React.createElement("div", null, React.createElement("div", { style: { color: T.text, fontWeight: 700 } }, money(p.amount)), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, fmtDate(p.date), " \xB7 ", p.method, p.note ? ` \xB7 ${p.note}` : "")), !ro && React.createElement("button", { onClick: () => onUpdate({ ...inv, payments: inv.payments.filter((x) => x.id !== p.id) }), "aria-label": "Delete payment", style: { background: "none", border: "none", color: T.faint, cursor: "pointer", padding: 6 } }, React.createElement(Ico, { n: "trash", size: 16 }))))), em && React.createElement(EmailSheet, { inv, cust, s, c, kind: em, onClose: () => setEm(null), onSent: sent }), pay && React.createElement(PaymentSheet, { inv, onClose: () => setPay(false), onSave: (p) => {
-    onUpdate({ ...inv, payments: [...inv.payments || [], p] });
+    onUpdate({ ...inv, status: inv.status === "Draft" ? "Sent" : inv.status, sentAt: inv.sentAt || (new Date()).toISOString(), payments: [...inv.payments || [], p] });
     setPay(false);
   } }), del && React.createElement(Confirm, { msg: `Delete invoice ${inv.number}? This also removes its payments.`, onNo: () => setDel(false), onYes: () => {
     setDel(false);
