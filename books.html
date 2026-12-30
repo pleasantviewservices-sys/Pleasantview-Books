@@ -2263,7 +2263,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "15";
+var BOOKS_BUILD = "16";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -10735,6 +10735,9 @@ function Reports({ data }) {
   const [vd, setVd] = useState(false);
   const [openCats, setOpenCats] = useState({});
   const [allCats, setAllCats] = useState({});
+  const [openCl, setOpenCl] = useState({});
+  const [clPer, setClPer] = useState({});
+  const [allCl, setAllCl] = useState({});
   const range = periodRange(per);
   const custName = (id) => custLabel(data.customers.find((c) => c.id === id)) || "No client";
   let revenue = 0, hstIn = 0;
@@ -10798,7 +10801,41 @@ function Reports({ data }) {
     const list = (catExps[k] || []).slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")));
     const open = !!openCats[k], shown = allCats[k] ? list : list.slice(0, 10);
     return React.createElement("div", { key: k, style: { padding: "7px 0" } }, React.createElement("div", { "data-catrow": k, onClick: () => setOpenCats((p) => ({ ...p, [k]: !p[k] })), style: { display: "flex", justifyContent: "space-between", fontSize: 14, color: T.mid, fontVariantNumeric: "tabular-nums", cursor: "pointer" } }, React.createElement("span", null, open ? "\u25BE" : "\u25B8", " ", k, " ", React.createElement("span", { style: { color: T.faint, fontSize: 12 } }, "\xB7 ", list.length)), React.createElement("span", null, money(v))), React.createElement("div", { style: { height: 5, background: T.line, borderRadius: 3, marginTop: 5 } }, React.createElement("div", { style: { height: 5, width: `${v / maxCat * 100}%`, background: T.orange, borderRadius: 3 } })), open && React.createElement("div", { style: { margin: "8px 0 2px 12px", borderLeft: `2px solid ${T.line}`, paddingLeft: 10, fontSize: 13 } }, shown.map((e, ix) => React.createElement("div", { key: e.id || ix, "data-catitem": true, style: { display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderBottom: `1px solid ${T.line}`, color: T.mid, fontVariantNumeric: "tabular-nums" } }, React.createElement("span", { style: { minWidth: 0 } }, React.createElement("span", { style: { color: T.faint } }, fmtDate(e.date)), "  ", e.vendor || "(no vendor)"), React.createElement("span", { style: { whiteSpace: "nowrap" } }, money((parseFloat(e.amount) || 0) - (parseFloat(e.hst) || 0))))), !allCats[k] && list.length > 10 && React.createElement("div", { "data-catshowall": true, onClick: () => setAllCats((p) => ({ ...p, [k]: true })), style: { display: "flex", justifyContent: "space-between", padding: "7px 0", color: T.faint, cursor: "pointer" } }, React.createElement("span", null, "+ ", list.length - 10, " more"), React.createElement("span", null, "Show all"))));
-  })), React.createElement(Sec, { t: "Revenue by client" }, Object.keys(byCust).length === 0 ? React.createElement("div", { style: { color: T.faint, fontSize: 13, padding: "6px 0" } }, "No payments in this period.") : Object.entries(byCust).sort((a, b) => b[1] - a[1]).map(([k, v]) => React.createElement(Row, { key: k, a: custName(Number(k) || k), b: money(v) }))), React.createElement(Sec, { t: "Unpaid invoices, by age (as of today)" }, Object.entries(aging).map(([k, v]) => React.createElement(Row, { key: k, a: k, b: money(v), color: k !== "Current" && v > 0 ? T.red : void 0 })), React.createElement(Row, { a: "Total unpaid", b: money(Object.values(aging).reduce((s, v) => s + v, 0)), bold: true })), React.createElement(Card, { style: { marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" } }, React.createElement("div", { style: { minWidth: 0, flex: "1 1 200px" } }, React.createElement("div", { style: { fontWeight: 700, color: T.text } }, "Year-end package"), React.createElement("div", { style: { fontSize: 12, color: T.dim, lineHeight: 1.45 } }, "Summary PDF, spreadsheets, invoice PDFs and receipts in one ZIP for your accountant.")), React.createElement(Btn, { kind: "primary", onClick: () => setYe(true) }, React.createElement(Ico, { n: "download", size: 16 }), " Build")), React.createElement(Card, { style: { marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" } }, React.createElement("div", { style: { minWidth: 0, flex: "1 1 200px" } }, React.createElement("div", { style: { fontWeight: 700, color: T.text } }, "Days worked"), React.createElement("div", { style: { fontSize: 12, color: T.dim, lineHeight: 1.45 } }, "See the days you salted, plowed or did sidewalks for a client in any period, ready to bill.")), React.createElement(Btn, { kind: "primary", "data-opendays": true, onClick: () => setVd(true) }, "Open")), vd && React.createElement(VisitDays, { data, onClose: () => setVd(false) }), (() => {
+  })), React.createElement(Sec, { t: "Revenue by client" }, (() => {
+    const ids = new Set(Object.keys(byCust));
+    data.invoices.forEach((i) => {
+      if (i.status === "Draft") return;
+      const cc = calc(i);
+      if (!cc.total) return;
+      if (cc.balance > 5e-3 || inRange(i.issueDate, range)) ids.add(String(i.customerId));
+    });
+    const rowsC = Array.from(ids).map((k) => [k, byCust[k] || 0]).sort((x, y) => y[1] - x[1] || custName(Number(x[0]) || x[0]).localeCompare(custName(Number(y[0]) || y[0])));
+    if (rowsC.length === 0) return React.createElement("div", { style: { color: T.faint, fontSize: 13, padding: "6px 0" } }, "No clients in this period.");
+    const CL_PERS = [{ v: "quarter", l: "Fiscal quarter" }, { v: "ytd", l: "This fiscal year" }, { v: "lastyear", l: "Last fiscal year" }, { v: "all", l: "All" }];
+    return rowsC.map(([k, v]) => {
+      const open = !!openCl[k], cp = clPer[k] || "ytd", rg = periodRange(cp);
+      let stInv = 0, stPaid = 0, stBal = 0;
+      const stList = [];
+      if (open) data.invoices.forEach((i) => {
+        if (String(i.customerId) !== k || i.status === "Draft") return;
+        const cc = calc(i);
+        if (!cc.total) return;
+        if (cc.balance > 5e-3) stBal += cc.balance;
+        (i.payments || []).forEach((pm) => {
+          if (inRange(pm.date, rg)) stPaid += parseFloat(pm.amount) || 0;
+        });
+        if (inRange(i.issueDate, rg)) {
+          stInv += cc.total;
+          stList.push({ i, cc });
+        }
+      });
+      stList.sort((x, y) => String(y.i.issueDate || "").localeCompare(String(x.i.issueDate || "")));
+      const shownL = allCl[k] ? stList : stList.slice(0, 10);
+      const box = { flex: "1 1 90px", border: `1px solid ${T.line}`, borderRadius: 10, padding: "8px 10px" };
+      const bl = { fontSize: 11, color: T.faint, letterSpacing: "0.04em", textTransform: "uppercase" };
+      return React.createElement("div", { key: k, style: { borderBottom: `1px solid ${T.line}`, padding: "8px 0" } }, React.createElement("div", { "data-clientrow": k, onClick: () => setOpenCl((pv) => ({ ...pv, [k]: !pv[k] })), style: { display: "flex", justifyContent: "space-between", gap: 10, color: T.mid, fontWeight: 500, fontVariantNumeric: "tabular-nums", cursor: "pointer" } }, React.createElement("span", null, open ? "\u25BE" : "\u25B8", " ", custName(Number(k) || k)), React.createElement("span", null, money(v))), open && React.createElement("div", { style: { margin: "10px 0 2px 12px", borderLeft: `2px solid ${T.line}`, paddingLeft: 10 } }, React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, CL_PERS.map((o) => React.createElement("button", { key: o.v, "data-clper": o.v, onClick: () => setClPer((pv) => ({ ...pv, [k]: o.v })), style: { background: cp === o.v ? "rgba(120,180,60,0.16)" : "transparent", border: `1px solid ${cp === o.v ? T.green : T.line}`, color: cp === o.v ? T.green : T.dim, borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, o.l))), React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, React.createElement("div", { style: box }, React.createElement("div", { style: bl }, "Invoiced"), React.createElement("div", { "data-stinvoiced": true, style: { fontSize: 16, fontWeight: 700, color: T.text } }, money(stInv))), React.createElement("div", { style: box }, React.createElement("div", { style: bl }, "Paid"), React.createElement("div", { "data-stpaid": true, style: { fontSize: 16, fontWeight: 700, color: T.text } }, money(stPaid))), React.createElement("div", { style: box }, React.createElement("div", { style: bl }, "Balance owing"), React.createElement("div", { "data-stbal": true, style: { fontSize: 16, fontWeight: 700, color: stBal > 5e-3 ? T.orange : T.green } }, money(stBal)))), React.createElement("div", { style: { fontSize: 12, color: T.faint, marginBottom: 2 } }, "Invoices (with HST)"), stList.length === 0 && React.createElement("div", { style: { color: T.faint, fontSize: 13, padding: "6px 0" } }, "No invoices in this period."), shownL.map(({ i, cc }) => React.createElement("div", { key: i.id, "data-stitem": true, style: { display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderBottom: `1px solid ${T.line}`, fontSize: 13, color: T.mid, fontVariantNumeric: "tabular-nums" } }, React.createElement("span", null, React.createElement("span", { style: { color: T.faint } }, fmtDate(i.issueDate)), "  ", i.number), React.createElement("span", { style: { whiteSpace: "nowrap", color: cc.balance > 5e-3 ? T.orange : T.mid } }, money(cc.total), " \xB7 ", cc.balance <= 5e-3 ? "paid" : cc.paid > 5e-3 ? money(cc.balance) + " owing" : "owing"))), !allCl[k] && stList.length > 10 && React.createElement("div", { "data-stshowall": true, onClick: () => setAllCl((pv) => ({ ...pv, [k]: true })), style: { display: "flex", justifyContent: "space-between", padding: "7px 0", color: T.faint, cursor: "pointer", fontSize: 13 } }, React.createElement("span", null, "+ ", stList.length - 10, " more"), React.createElement("span", null, "Show all"))));
+    });
+  })()), React.createElement(Sec, { t: "Unpaid invoices, by age (as of today)" }, Object.entries(aging).map(([k, v]) => React.createElement(Row, { key: k, a: k, b: money(v), color: k !== "Current" && v > 0 ? T.red : void 0 })), React.createElement(Row, { a: "Total unpaid", b: money(Object.values(aging).reduce((s, v) => s + v, 0)), bold: true })), React.createElement(Card, { style: { marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" } }, React.createElement("div", { style: { minWidth: 0, flex: "1 1 200px" } }, React.createElement("div", { style: { fontWeight: 700, color: T.text } }, "Year-end package"), React.createElement("div", { style: { fontSize: 12, color: T.dim, lineHeight: 1.45 } }, "Summary PDF, spreadsheets, invoice PDFs and receipts in one ZIP for your accountant.")), React.createElement(Btn, { kind: "primary", onClick: () => setYe(true) }, React.createElement(Ico, { n: "download", size: 16 }), " Build")), React.createElement(Card, { style: { marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" } }, React.createElement("div", { style: { minWidth: 0, flex: "1 1 200px" } }, React.createElement("div", { style: { fontWeight: 700, color: T.text } }, "Days worked"), React.createElement("div", { style: { fontSize: 12, color: T.dim, lineHeight: 1.45 } }, "See the days you salted, plowed or did sidewalks for a client in any period, ready to bill.")), React.createElement(Btn, { kind: "primary", "data-opendays": true, onClick: () => setVd(true) }, "Open")), vd && React.createElement(VisitDays, { data, onClose: () => setVd(false) }), (() => {
     if (!exps.length) return null;
     const g = {};
     exps.forEach((e) => {
