@@ -2263,7 +2263,7 @@ var effNext = function effNext(s, dateStr) {
 var nextInvoiceNumber = function nextInvoiceNumber(s, dateStr) {
   return "".concat(yy(dateStr), "-").concat(String(effNext(s, dateStr)).padStart(3, "0"));
 };
-var BOOKS_BUILD = "19";
+var BOOKS_BUILD = "20";
 var nextFreeNumber = function nextFreeNumber(s, dateStr, invoices) {
   var y = yy(dateStr);
   var mx = 0;
@@ -5814,772 +5814,124 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
-function Customers(_ref) {
-  var data = _ref.data,
-    save = _ref.save,
-    _openInvoice = _ref.openInvoice,
-    onMode = _ref.onMode;
-  var _useState = useState("active"),
-    _useState2 = _slicedToArray(_useState, 2),
-    view = _useState2[0],
-    setView = _useState2[1];
-  var _useState3 = useState(null),
-    _useState4 = _slicedToArray(_useState3, 2),
-    arc = _useState4[0],
-    setArc = _useState4[1];
-  var _useState5 = useState(""),
-    _useState6 = _slicedToArray(_useState5, 2),
-    q = _useState6[0],
-    setQ = _useState6[1];
-  var _useState7 = useState(null),
-    _useState8 = _slicedToArray(_useState7, 2),
-    edit = _useState8[0],
-    setEdit = _useState8[1];
-  var _useState9 = useState(null),
-    _useState0 = _slicedToArray(_useState9, 2),
-    imp = _useState0[0],
-    setImp = _useState0[1];
-  var _useState1 = useState(null),
-    _useState10 = _slicedToArray(_useState1, 2),
-    del = _useState10[0],
-    setDel = _useState10[1];
-  var bal = function bal(id) {
-    return r2(data.invoices.filter(function (i) {
-      return i.customerId === id && statusOf(i) !== "Draft";
-    }).reduce(function (s, i) {
-      return s + calc(i).balance;
-    }, 0));
+function Customers({ data, save, openInvoice, onMode }) {
+  const [view, setView] = useState("active");
+  const [arc, setArc] = useState(null);
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState(null);
+  const [imp, setImp] = useState(null);
+  const [del, setDel] = useState(null);
+  const bal = (id) => r2(data.invoices.filter((i) => i.customerId === id && statusOf(i) !== "Draft").reduce((s, i) => s + calc(i).balance, 0));
+  const nArch = data.customers.filter((c) => c.archived).length;
+  const list = data.customers.filter((c) => (view === "archived" ? !!c.archived : !c.archived) && (!q || (c.name + (c.business || "") + (c.billingName || "") + (c.address || "")).toLowerCase().includes(q.toLowerCase()))).sort((a, b) => custLabel(a).localeCompare(custLabel(b), void 0, { sensitivity: "base" }));
+  const openImport = async () => {
+    const [a, b] = await Promise.all([loadShared(K.crewClients), loadShared(K.hscClients)]);
+    const have = new Set(data.customers.map((c) => (c.name + "|" + (c.address || "")).toLowerCase()));
+    const rows = [...(a || []).map((c) => ({ name: c.name, business: c.businessName || "", address: c.address || "", phone: c.phone || "", email: c.email || "", src: "Crew app" })), ...(b || []).map((c) => ({ name: c.name, business: "", address: c.address || "", phone: c.phone || "", email: c.email || "", src: "Hardscaping" }))].filter((r) => r.name && !have.has((r.name + "|" + r.address).toLowerCase()));
+    setImp(rows.map((r) => ({ ...r, pick: true })));
   };
-  var nArch = data.customers.filter(function (c) {
-    return c.archived;
-  }).length;
-  var list = data.customers.filter(function (c) {
-    return (view === "archived" ? !!c.archived : !c.archived) && (!q || (c.name + (c.business || "") + (c.billingName || "") + (c.address || "")).toLowerCase().includes(q.toLowerCase()));
-  }).sort(function (a, b) {
-    return custLabel(a).localeCompare(custLabel(b), undefined, {
-      sensitivity: "base"
-    });
-  });
-  var openImport = function () {
-    var _openImport = _asyncToGenerator(_regenerator().m(function _callee() {
-      var _yield$Promise$all, _yield$Promise$all2, a, b, have, rows;
-      return _regenerator().w(function (_context) {
-        while (1) switch (_context.n) {
-          case 0:
-            _context.n = 1;
-            return Promise.all([loadShared(K.crewClients), loadShared(K.hscClients)]);
-          case 1:
-            _yield$Promise$all = _context.v;
-            _yield$Promise$all2 = _slicedToArray(_yield$Promise$all, 2);
-            a = _yield$Promise$all2[0];
-            b = _yield$Promise$all2[1];
-            have = new Set(data.customers.map(function (c) {
-              return (c.name + "|" + (c.address || "")).toLowerCase();
-            }));
-            rows = [].concat(_toConsumableArray((a || []).map(function (c) {
-              return {
-                name: c.name,
-                business: c.businessName || "",
-                address: c.address || "",
-                phone: c.phone || "",
-                email: c.email || "",
-                src: "Crew app"
-              };
-            })), _toConsumableArray((b || []).map(function (c) {
-              return {
-                name: c.name,
-                business: "",
-                address: c.address || "",
-                phone: c.phone || "",
-                email: c.email || "",
-                src: "Hardscaping"
-              };
-            }))).filter(function (r) {
-              return r.name && !have.has((r.name + "|" + r.address).toLowerCase());
-            });
-            setImp(rows.map(function (r) {
-              return _objectSpread(_objectSpread({}, r), {}, {
-                pick: true
-              });
-            }));
-          case 2:
-            return _context.a(2);
-        }
-      }, _callee);
-    }));
-    function openImport() {
-      return _openImport.apply(this, arguments);
-    }
-    return openImport;
-  }();
-  var doArchive = function doArchive(c) {
-    save("customers", data.customers.map(function (x) {
-      return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
-        archived: true,
-        archivedAt: todayStr()
-      }) : x;
-    }));
-    save("invoices", data.invoices.map(function (i) {
-      return i.customerId === c.id ? _objectSpread(_objectSpread({}, i), {}, {
-        archived: true
-      }) : i;
-    }));
-    if ((data.recurring || []).some(function (r) {
-      return r.customerId === c.id && r.active;
-    })) save("recurring", data.recurring.map(function (r) {
-      return r.customerId === c.id && r.active ? _objectSpread(_objectSpread({}, r), {}, {
-        active: false
-      }) : r;
-    }));
+  const doArchive = (c) => {
+    save("customers", data.customers.map((x) => x.id === c.id ? { ...x, archived: true, archivedAt: todayStr() } : x));
+    save("invoices", data.invoices.map((i) => i.customerId === c.id ? { ...i, archived: true } : i));
+    if ((data.recurring || []).some((r) => r.customerId === c.id && r.active)) save("recurring", data.recurring.map((r) => r.customerId === c.id && r.active ? { ...r, active: false } : r));
     setArc(null);
     setEdit(null);
   };
-  var doRestore = function doRestore(c) {
-    save("customers", data.customers.map(function (x) {
+  const doRestore = (c) => {
+    save("customers", data.customers.map((x) => {
       if (x.id !== c.id) return x;
-      var archived = x.archived,
-        archivedAt = x.archivedAt,
-        rest = _objectWithoutProperties(x, _excluded);
+      const { archived, archivedAt, ...rest } = x;
       return rest;
     }));
-    save("invoices", data.invoices.map(function (i) {
+    save("invoices", data.invoices.map((i) => {
       if (i.customerId !== c.id) return i;
-      var archived = i.archived,
-        rest = _objectWithoutProperties(i, _excluded2);
+      const { archived, ...rest } = i;
       return rest;
     }));
     setEdit(null);
   };
-  var arcInfo = function arcInfo(c) {
-    var inv = data.invoices.filter(function (i) {
-      return i.customerId === c.id;
-    });
-    var owing = r2(inv.filter(function (i) {
-      return statusOf(i) !== "Draft";
-    }).reduce(function (s, i) {
-      return s + calc(i).balance;
-    }, 0));
-    var rec = (data.recurring || []).filter(function (r) {
-      return r.customerId === c.id && r.active;
-    }).length;
-    return {
-      n: inv.length,
-      owing: owing,
-      rec: rec
-    };
+  const arcInfo = (c) => {
+    const inv = data.invoices.filter((i) => i.customerId === c.id);
+    const owing = r2(inv.filter((i) => statusOf(i) !== "Draft").reduce((s, i) => s + calc(i).balance, 0));
+    const rec = (data.recurring || []).filter((r) => r.customerId === c.id && r.active).length;
+    return { n: inv.length, owing, rec };
   };
-  var doImport = function doImport() {
-    save("customers", [].concat(_toConsumableArray(data.customers), _toConsumableArray(imp.filter(function (r) {
-      return r.pick;
-    }).map(function (r) {
-      return {
-        id: uid() + Math.random(),
-        name: r.name,
-        business: r.business,
-        address: r.address,
-        phone: r.phone,
-        email: r.email,
-        notes: ""
-      };
-    }))));
+  const doImport = () => {
+    save("customers", [...data.customers, ...imp.filter((r) => r.pick).map((r) => ({ id: uid() + Math.random(), name: r.name, business: r.business, address: r.address, phone: r.phone, email: r.email, notes: "" }))]);
     setImp(null);
   };
-  return React.createElement("div", null, React.createElement(H, {
-    title: "Clients",
-    sub: "".concat(data.customers.length, " total"),
-    right: React.createElement(Btn, {
-      kind: "primary",
-      onClick: function onClick() {
-        return setEdit({
-          id: uid(),
-          name: "",
-          business: "",
-          useBilling: false,
-          billingName: "",
-          billingAddress: "",
-          email: "",
-          phone: "",
-          address: "",
-          notes: "",
-          isNew: true
-        });
-      }
-    }, React.createElement(Ico, {
-      n: "plus",
-      size: 16,
-      sw: 2.4
-    }), " Add")
-  }), React.createElement(NameToggle, {
-    onMode: onMode
-  }), nArch > 0 && React.createElement(Chips, {
-    value: view,
-    onChange: setView,
-    options: [{
-      v: "active",
-      l: "Active"
-    }, {
-      v: "archived",
-      l: "Archived (".concat(nArch, ")")
-    }]
-  }), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      marginBottom: 12
-    }
-  }, React.createElement("input", {
-    value: q,
-    onChange: function onChange(e) {
-      return setQ(e.target.value);
-    },
-    placeholder: "Search clients",
-    style: Object.assign({}, inputStyle, {
-      flex: 1,
-      minWidth: 0,
-      width: "auto"
-    })
-  }), React.createElement(Btn, {
-    onClick: openImport,
-    style: {
-      whiteSpace: "nowrap"
-    }
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 16
-  }), " Import")), list.length === 0 ? React.createElement(Empty, {
-    icon: "users",
-    title: view === "archived" ? "No archived clients" : "No clients yet",
-    sub: view === "archived" ? "Archived clients and their invoices are kept here for your records." : "Add one, or import your clients from the crew app."
-  }) : React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "minmax(0, 1fr)",
-      gap: 8
-    }
-  }, list.map(function (c) {
-    return React.createElement(Card, {
-      key: c.id,
-      onClick: function onClick() {
-        return setEdit(c);
+  return React.createElement("div", null, React.createElement(H, { title: "Clients", sub: `${data.customers.length} total`, right: React.createElement(Btn, { kind: "primary", onClick: () => setEdit({ id: uid(), name: "", business: "", useBilling: false, billingName: "", billingAddress: "", email: "", phone: "", address: "", notes: "", isNew: true }) }, React.createElement(Ico, { n: "plus", size: 16, sw: 2.4 }), " Add") }), React.createElement(NameToggle, { onMode }), nArch > 0 && React.createElement(Chips, { value: view, onChange: setView, options: [{ v: "active", l: "Active" }, { v: "archived", l: `Archived (${nArch})` }] }), React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 12 } }, React.createElement("input", { value: q, onChange: (e) => setQ(e.target.value), placeholder: "Search clients", style: Object.assign({}, inputStyle, { flex: 1, minWidth: 0, width: "auto" }) }), React.createElement(Btn, { onClick: openImport, style: { whiteSpace: "nowrap" } }, React.createElement(Ico, { n: "download", size: 16 }), " Import")), list.length === 0 ? React.createElement(Empty, { icon: "users", title: view === "archived" ? "No archived clients" : "No clients yet", sub: view === "archived" ? "Archived clients and their invoices are kept here for your records." : "Add one, or import your clients from the crew app." }) : React.createElement("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 } }, list.map((c) => React.createElement(Card, { key: c.id, onClick: () => setEdit(c), style: { cursor: "pointer", padding: 14, opacity: c.archived ? 0.75 : 1, display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" } }, React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, color: T.text, fontSize: 15, overflowWrap: "anywhere" } }, custLabel(c)), custSub(c) && custLabel(c).indexOf(custSub(c)) < 0 && React.createElement("div", { style: { fontSize: 12, color: T.dim, marginTop: 1 } }, custSub(c)), (() => {
+    const ad = addrSplit(c.address);
+    if (!ad[0]) return c.email || c.phone ? React.createElement("div", { style: { fontSize: 12, color: T.dim, marginTop: 2 } }, c.email || c.phone) : null;
+    return React.createElement("div", { "data-addr": true, style: { fontSize: 12, color: T.dim, marginTop: 2, lineHeight: 1.45 } }, React.createElement("div", null, ad[0]), ad[1] && React.createElement("div", null, ad[1]));
+  })(), c.useBilling && c.billingName && React.createElement("div", { style: { fontSize: 12, color: T.faint, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "Bills to ", c.billingName), (() => {
+    const k = payStats(data, c.id);
+    if (c.archived && k.owing <= 0) return null;
+    return React.createElement(React.Fragment, null, k.owing > 0 && React.createElement("div", { style: { fontSize: 12, color: k.overdueN ? T.red : T.amber, fontWeight: 600 } }, k.overdueN ? `${k.overdueN} overdue \xB7 ` : "", money(k.owing), " owing", k.partialN ? " \xB7 partly paid" : ""), k.paidN >= 2 && k.avgLate >= 5 && React.createElement("div", { style: { fontSize: 12, color: T.faint } }, "Usually pays about ", k.avgLate, " days late"));
+  })(), c.archived && React.createElement("div", { style: { fontSize: 12, color: T.amber } }, "Archived ", c.archivedAt ? fmtDate(c.archivedAt) : "")), bal(c.id) > 0 && React.createElement("div", { style: { textAlign: "right", flexShrink: 0 } }, React.createElement("div", { style: { color: T.amber, fontWeight: 700, fontVariantNumeric: "tabular-nums" } }, money(bal(c.id))), React.createElement("div", { style: { fontSize: 11, color: T.faint } }, "owing"))))), edit && React.createElement(
+    CustomerEditor,
+    {
+      c: edit,
+      invoices: data.invoices.filter((i) => i.customerId === edit.id),
+      onClose: () => setEdit(null),
+      openInvoice: (id) => openInvoice(id),
+      onSave: (x) => {
+        const { isNew, ...rest } = x;
+        save("customers", isNew ? [...data.customers, rest] : data.customers.map((y) => y.id === rest.id ? rest : y));
+        setEdit(null);
       },
-      style: {
-        cursor: "pointer",
-        padding: 14,
-        opacity: c.archived ? 0.75 : 1,
-        display: "flex",
-        justifyContent: "space-between",
-        gap: 10,
-        alignItems: "center"
-      }
-    }, React.createElement("div", {
-      style: {
-        minWidth: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        fontWeight: 700,
-        color: T.text,
-        fontSize: 15,
-        overflowWrap: "anywhere"
-      }
-    }, custLabel(c)), custSub(c) && custLabel(c).indexOf(custSub(c)) < 0 && React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.dim,
-        marginTop: 1
-      }
-    }, custSub(c)), function () {
-      var ad = addrSplit(c.address);
-      if (!ad[0]) return c.email || c.phone ? React.createElement("div", {
-        style: {
-          fontSize: 12,
-          color: T.dim,
-          marginTop: 2
+      onDelete: () => setDel(edit),
+      onArchive: () => setArc(edit),
+      onRestore: () => doRestore(edit),
+      others: data.customers.filter((y) => y.id !== edit.id && !y.archived),
+      onMove: (ids, dest) => {
+        let tid = dest.id;
+        if (dest.isNew) {
+          const nc = { id: uid() + Math.random(), name: edit.name || "", business: edit.business || "", site: dest.site || "", email: edit.email || "", phone: edit.phone || "", address: edit.address || "", siteAddress: dest.address || "", useBilling: !!edit.useBilling, billingName: edit.billingName || "", billingAddress: edit.billingAddress || "" };
+          tid = nc.id;
+          save("customers", data.customers.concat([nc]));
         }
-      }, c.email || c.phone) : null;
-      return React.createElement("div", {
-        "data-addr": true,
-        style: {
-          fontSize: 12,
-          color: T.dim,
-          marginTop: 2,
-          lineHeight: 1.45
-        }
-      }, React.createElement("div", null, ad[0]), ad[1] && React.createElement("div", null, ad[1]));
-    }(), c.useBilling && c.billingName && React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.faint,
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap"
+        save("invoices", data.invoices.map((i) => ids[i.id] ? Object.assign({}, i, { customerId: tid }) : i));
+        setEdit(null);
       }
-    }, "Bills to ", c.billingName), function () {
-      var k = payStats(data, c.id);
-      if (c.archived && k.owing <= 0) return null;
-      return React.createElement(React.Fragment, null, k.owing > 0 && React.createElement("div", {
-        style: {
-          fontSize: 12,
-          color: k.overdueN ? T.red : T.amber,
-          fontWeight: 600
-        }
-      }, k.overdueN ? "".concat(k.overdueN, " overdue \xB7 ") : "", money(k.owing), " owing", k.partialN ? " · partly paid" : ""), k.paidN >= 2 && k.avgLate >= 5 && React.createElement("div", {
-        style: {
-          fontSize: 12,
-          color: T.faint
-        }
-      }, "Usually pays about ", k.avgLate, " days late"));
-    }(), c.archived && React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.amber
-      }
-    }, "Archived ", c.archivedAt ? fmtDate(c.archivedAt) : "")), bal(c.id) > 0 && React.createElement("div", {
-      style: {
-        textAlign: "right",
-        flexShrink: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        color: T.amber,
-        fontWeight: 700,
-        fontVariantNumeric: "tabular-nums"
-      }
-    }, money(bal(c.id))), React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: T.faint
-      }
-    }, "owing")));
-  })), edit && React.createElement(CustomerEditor, {
-    c: edit,
-    invoices: data.invoices.filter(function (i) {
-      return i.customerId === edit.id;
-    }),
-    onClose: function onClose() {
-      return setEdit(null);
-    },
-    openInvoice: function openInvoice(id) {
-      setEdit(null);
-      _openInvoice(id);
-    },
-    onSave: function onSave(x) {
-      var isNew = x.isNew,
-        rest = _objectWithoutProperties(x, _excluded3);
-      save("customers", isNew ? [].concat(_toConsumableArray(data.customers), [rest]) : data.customers.map(function (y) {
-        return y.id === rest.id ? rest : y;
-      }));
-      setEdit(null);
-    },
-    onDelete: function onDelete() {
-      return setDel(edit);
-    },
-    onArchive: function onArchive() {
-      return setArc(edit);
-    },
-    onRestore: function onRestore() {
-      return doRestore(edit);
-    },
-    others: data.customers.filter(function (y) {
-      return y.id !== edit.id && !y.archived;
-    }),
-    onMove: function onMove(ids, dest) {
-      var tid = dest.id;
-      if (dest.isNew) {
-        var nc = {
-          id: uid() + Math.random(),
-          name: edit.name || "",
-          business: edit.business || "",
-          site: dest.site || "",
-          email: edit.email || "",
-          phone: edit.phone || "",
-          address: edit.address || "",
-          siteAddress: dest.address || "",
-          useBilling: !!edit.useBilling,
-          billingName: edit.billingName || "",
-          billingAddress: edit.billingAddress || ""
-        };
-        tid = nc.id;
-        save("customers", data.customers.concat([nc]));
-      }
-      save("invoices", data.invoices.map(function (i) {
-        return ids[i.id] ? Object.assign({}, i, {
-          customerId: tid
-        }) : i;
-      }));
-      setEdit(null);
     }
-  }), arc && function () {
-    var k = arcInfo(arc);
-    return React.createElement(Confirm, {
-      msg: "Archive ".concat(custLabel(arc), "? ").concat(k.n, " invoice").concat(k.n === 1 ? "" : "s", " will be archived with them. Everything stays in your reports and year-end package.").concat(k.owing > 0.005 ? " ".concat(money(k.owing), " is still owing and stays in Outstanding until it is paid.") : "").concat(k.rec ? " ".concat(k.rec, " recurring invoice").concat(k.rec === 1 ? " is" : "s are", " paused.") : "", " You can restore them any time."),
-      label: "Archive",
-      onNo: function onNo() {
-        return setArc(null);
-      },
-      onYes: function onYes() {
-        return doArchive(arc);
-      }
-    });
-  }(), del && React.createElement(Confirm, {
-    msg: "Delete ".concat(del.name, "? Their invoices stay, but will show \"No client\"."),
-    onNo: function onNo() {
-      return setDel(null);
-    },
-    onYes: function onYes() {
-      save("customers", data.customers.filter(function (y) {
-        return y.id !== del.id;
-      }));
-      setDel(null);
-      setEdit(null);
-    }
-  }), imp && React.createElement(Sheet, {
-    title: "Import from crew app",
-    onClose: function onClose() {
-      return setImp(null);
-    },
-    footer: imp.length ? React.createElement(React.Fragment, null, React.createElement(Btn, {
-      onClick: function onClick() {
-        return setImp(null);
-      },
-      style: {
-        flex: 1
-      }
-    }, "Cancel"), React.createElement(Btn, {
-      kind: "primary",
-      style: {
-        flex: 2
-      },
-      onClick: doImport
-    }, "Import ", imp.filter(function (r) {
-      return r.pick;
-    }).length)) : null
-  }, imp.length === 0 ? React.createElement(Empty, {
-    icon: "users",
-    title: "Nothing new to import",
-    sub: "All crew-app clients are already here."
-  }) : React.createElement("div", {
-    style: {
-      display: "grid",
-      gap: 6
-    }
-  }, imp.map(function (r, i) {
-    return React.createElement("label", {
-      key: i,
-      style: {
-        display: "flex",
-        gap: 12,
-        alignItems: "center",
-        background: T.card2,
-        border: "1px solid ".concat(T.line),
-        borderRadius: 8,
-        padding: "10px 12px",
-        cursor: "pointer"
-      }
-    }, React.createElement("input", {
-      type: "checkbox",
-      checked: r.pick,
-      onChange: function onChange() {
-        return setImp(imp.map(function (x, j) {
-          return j === i ? _objectSpread(_objectSpread({}, x), {}, {
-            pick: !x.pick
-          }) : x;
-        }));
-      },
-      style: {
-        width: 18,
-        height: 18,
-        accentColor: T.green
-      }
-    }), React.createElement("div", {
-      style: {
-        minWidth: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        color: T.text,
-        fontWeight: 700
-      }
-    }, r.name), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: T.dim
-      }
-    }, r.address, " \xB7 ", r.src)));
-  }))));
+  ), arc && (() => {
+    const k = arcInfo(arc);
+    return React.createElement(Confirm, { msg: `Archive ${custLabel(arc)}? ${k.n} invoice${k.n === 1 ? "" : "s"} will be archived with them. Everything stays in your reports and year-end package.${k.owing > 5e-3 ? ` ${money(k.owing)} is still owing and stays in Outstanding until it is paid.` : ""}${k.rec ? ` ${k.rec} recurring invoice${k.rec === 1 ? " is" : "s are"} paused.` : ""} You can restore them any time.`, label: "Archive", onNo: () => setArc(null), onYes: () => doArchive(arc) });
+  })(), del && React.createElement(Confirm, { msg: `Delete ${del.name}? Their invoices stay, but will show "No client".`, onNo: () => setDel(null), onYes: () => {
+    save("customers", data.customers.filter((y) => y.id !== del.id));
+    setDel(null);
+    setEdit(null);
+  } }), imp && React.createElement(Sheet, { title: "Import from crew app", onClose: () => setImp(null), footer: imp.length ? React.createElement(React.Fragment, null, React.createElement(Btn, { onClick: () => setImp(null), style: { flex: 1 } }, "Cancel"), React.createElement(Btn, { kind: "primary", style: { flex: 2 }, onClick: doImport }, "Import ", imp.filter((r) => r.pick).length)) : null }, imp.length === 0 ? React.createElement(Empty, { icon: "users", title: "Nothing new to import", sub: "All crew-app clients are already here." }) : React.createElement("div", { style: { display: "grid", gap: 6 } }, imp.map((r, i) => React.createElement("label", { key: i, style: { display: "flex", gap: 12, alignItems: "center", background: T.card2, border: `1px solid ${T.line}`, borderRadius: 8, padding: "10px 12px", cursor: "pointer" } }, React.createElement("input", { type: "checkbox", checked: r.pick, onChange: () => setImp(imp.map((x, j) => j === i ? { ...x, pick: !x.pick } : x)), style: { width: 18, height: 18, accentColor: T.green } }), React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { color: T.text, fontWeight: 700 } }, r.name), React.createElement("div", { style: { fontSize: 12, color: T.dim } }, r.address, " \xB7 ", r.src)))))));
 }
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function MoveInvoices(_ref) {
-  var from = _ref.from,
-    invoices = _ref.invoices,
-    others = _ref.others,
-    onClose = _ref.onClose,
-    onMove = _ref.onMove;
-  var _useState = useState({}),
-    _useState2 = _slicedToArray(_useState, 2),
-    sel = _useState2[0],
-    setSel = _useState2[1];
-  var _useState3 = useState("new"),
-    _useState4 = _slicedToArray(_useState3, 2),
-    dest = _useState4[0],
-    setDest = _useState4[1];
-  var _useState5 = useState(""),
-    _useState6 = _slicedToArray(_useState5, 2),
-    site = _useState6[0],
-    setSite = _useState6[1];
-  var _useState7 = useState(""),
-    _useState8 = _slicedToArray(_useState7, 2),
-    addr = _useState8[0],
-    setAddr = _useState8[1];
-  var _useState9 = useState(""),
-    _useState0 = _slicedToArray(_useState9, 2),
-    q = _useState0[0],
-    setQ = _useState0[1];
-  var list = invoices.slice().sort(function (a, b) {
-    return String(b.issueDate || "").localeCompare(String(a.issueDate || ""));
+function MoveInvoices({ from, invoices, others, onClose, onMove }) {
+  const [sel, setSel] = useState({});
+  const [dest, setDest] = useState("new");
+  const [site, setSite] = useState("");
+  const [addr, setAddr] = useState("");
+  const [q, setQ] = useState("");
+  const list = invoices.slice().sort((a, b) => String(b.issueDate || "").localeCompare(String(a.issueDate || "")));
+  const n = Object.keys(sel).filter((k) => sel[k]).length;
+  const toggle = (id) => setSel((s) => {
+    const o = Object.assign({}, s);
+    o[id] = !o[id];
+    return o;
   });
-  var n = Object.keys(sel).filter(function (k) {
-    return sel[k];
-  }).length;
-  var toggle = function toggle(id) {
-    return setSel(function (s) {
-      var o = Object.assign({}, s);
-      o[id] = !o[id];
-      return o;
-    });
-  };
-  var ok = n > 0 && (dest !== "new" || site.trim() || addr.trim());
-  var go = function go() {
-    var ids = {};
-    Object.keys(sel).forEach(function (k) {
+  const ok = n > 0 && (dest !== "new" || site.trim() || addr.trim());
+  const go = () => {
+    const ids = {};
+    Object.keys(sel).forEach((k) => {
       if (sel[k]) ids[k] = 1;
     });
-    onMove(ids, dest === "new" ? {
-      isNew: true,
-      site: site.trim(),
-      address: addr.trim()
-    } : {
-      id: Number(dest)
-    });
+    onMove(ids, dest === "new" ? { isNew: true, site: site.trim(), address: addr.trim() } : { id: Number(dest) });
   };
-  var desc = function desc(i) {
-    var l = (i.lines || []).find(function (x) {
-      return x.desc;
-    });
+  const desc = (i) => {
+    const l = (i.lines || []).find((x) => x.desc);
     return l ? String(l.desc).split("\n")[0].slice(0, 60) : "";
   };
-  var shown = list.filter(function (i) {
-    return !q.trim() || (i.number + " " + desc(i) + " " + (i.notes || "")).toLowerCase().indexOf(q.trim().toLowerCase()) >= 0;
-  });
-  return React.createElement(Sheet, {
-    wide: true,
-    title: "Move invoices",
-    onClose: onClose,
-    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
-      onClick: onClose,
-      style: {
-        flex: 1
-      }
-    }, "Cancel"), React.createElement(Btn, {
-      "data-movego": true,
-      kind: "primary",
-      disabled: !ok,
-      onClick: go,
-      style: {
-        flex: 2,
-        opacity: ok ? 1 : 0.45
-      }
-    }, n ? "Move " + n + " invoice" + (n === 1 ? "" : "s") : "Move"))
-  }, React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: T.mid,
-      lineHeight: 1.5,
-      marginBottom: 12
-    }
-  }, "Tick the invoices that belong to a different property. Payments and numbers stay exactly as they are. Only the client on them changes."), React.createElement("div", {
-    style: {
-      background: T.card2,
-      border: "1px solid " + T.line,
-      borderRadius: 10,
-      padding: "12px 12px 2px",
-      marginBottom: 12
-    }
-  }, React.createElement(Select, {
-    label: "Move them to",
-    "data-movedest": true,
-    value: dest,
-    onChange: function onChange(ev) {
-      return setDest(ev.target.value);
-    },
-    options: [{
-      v: "new",
-      l: "＋ A new client (same business, different property)"
-    }].concat(others.slice().sort(function (a, b) {
-      return custOption(a).localeCompare(custOption(b), undefined, {
-        sensitivity: "base",
-        numeric: true
-      });
-    }).map(function (o) {
-      return {
-        v: String(o.id),
-        l: custOption(o)
-      };
-    }))
-  }), dest === "new" && React.createElement("div", null, React.createElement(TextIn, {
-    label: "Property or site",
-    "data-movesite": true,
-    value: site,
-    onChange: function onChange(ev) {
-      return setSite(ev.target.value);
-    },
-    placeholder: "e.g. 770 Lawrence"
-  }), React.createElement(Field, {
-    label: "Address of this property (for matching crew visits)"
-  }, React.createElement("textarea", {
-    "data-moveaddr": true,
-    rows: 2,
-    value: addr,
-    onChange: function onChange(ev) {
-      return setAddr(ev.target.value);
-    },
-    style: Object.assign({}, inputStyle, {
-      resize: "vertical"
-    })
-  })))), React.createElement("input", {
-    value: q,
-    onChange: function onChange(ev) {
-      return setQ(ev.target.value);
-    },
-    placeholder: "Search these invoices",
-    style: Object.assign({}, inputStyle, {
-      marginBottom: 10
-    })
-  }), React.createElement("div", {
-    style: {
-      display: "grid",
-      gap: 6
-    }
-  }, shown.map(function (i) {
-    return React.createElement("label", {
-      key: i.id,
-      "data-moverow": true,
-      style: {
-        display: "flex",
-        gap: 10,
-        alignItems: "center",
-        padding: "9px 12px",
-        background: sel[i.id] ? "rgba(132,204,22,0.12)" : T.card2,
-        border: "1px solid " + (sel[i.id] ? T.green : T.line),
-        borderRadius: 8,
-        cursor: "pointer"
-      }
-    }, React.createElement("input", {
-      type: "checkbox",
-      checked: !!sel[i.id],
-      onChange: function onChange() {
-        return toggle(i.id);
-      },
-      style: {
-        width: 18,
-        height: 18,
-        accentColor: T.green,
-        flexShrink: 0
-      }
-    }), React.createElement("div", {
-      style: {
-        minWidth: 0,
-        flex: 1
-      }
-    }, React.createElement("div", {
-      style: {
-        color: T.text,
-        fontWeight: 700,
-        fontSize: 14
-      }
-    }, i.number, " ", React.createElement("span", {
-      style: {
-        color: T.dim,
-        fontWeight: 400,
-        fontSize: 12
-      }
-    }, "\xB7 ", fmtDate(i.issueDate))), React.createElement("div", {
-      style: {
-        color: T.dim,
-        fontSize: 12,
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap"
-      }
-    }, desc(i))), React.createElement("div", {
-      style: {
-        color: T.mid,
-        fontSize: 13,
-        fontVariantNumeric: "tabular-nums",
-        flexShrink: 0
-      }
-    }, money(calc(i).total)));
-  })));
+  const shown = list.filter((i) => !q.trim() || (i.number + " " + desc(i) + " " + (i.notes || "")).toLowerCase().indexOf(q.trim().toLowerCase()) >= 0);
+  return React.createElement(Sheet, { wide: true, title: "Move invoices", onClose, footer: React.createElement(React.Fragment, null, React.createElement(Btn, { onClick: onClose, style: { flex: 1 } }, "Cancel"), React.createElement(Btn, { "data-movego": true, kind: "primary", disabled: !ok, onClick: go, style: { flex: 2, opacity: ok ? 1 : 0.45 } }, n ? "Move " + n + " invoice" + (n === 1 ? "" : "s") : "Move")) }, React.createElement("div", { style: { fontSize: 13, color: T.mid, lineHeight: 1.5, marginBottom: 12 } }, "Tick the invoices that belong to a different property. Payments and numbers stay exactly as they are. Only the client on them changes."), React.createElement("div", { style: { background: T.card2, border: "1px solid " + T.line, borderRadius: 10, padding: "12px 12px 2px", marginBottom: 12 } }, React.createElement(Select, { label: "Move them to", "data-movedest": true, value: dest, onChange: (ev) => setDest(ev.target.value), options: [{ v: "new", l: "\uFF0B A new client (same business, different property)" }].concat(others.slice().sort((a, b) => custOption(a).localeCompare(custOption(b), void 0, { sensitivity: "base", numeric: true })).map((o) => ({ v: String(o.id), l: custOption(o) }))) }), dest === "new" && React.createElement("div", null, React.createElement(TextIn, { label: "Property or site", "data-movesite": true, value: site, onChange: (ev) => setSite(ev.target.value), placeholder: "e.g. 770 Lawrence" }), React.createElement(Field, { label: "Address of this property (for matching crew visits)" }, React.createElement("textarea", { "data-moveaddr": true, rows: 2, value: addr, onChange: (ev) => setAddr(ev.target.value), style: Object.assign({}, inputStyle, { resize: "vertical" }) })))), React.createElement("input", { value: q, onChange: (ev) => setQ(ev.target.value), placeholder: "Search these invoices", style: Object.assign({}, inputStyle, { marginBottom: 10 }) }), React.createElement("div", { style: { display: "grid", gap: 6 } }, shown.map((i) => React.createElement("label", { key: i.id, "data-moverow": true, style: { display: "flex", gap: 10, alignItems: "center", padding: "9px 12px", background: sel[i.id] ? "rgba(132,204,22,0.12)" : T.card2, border: "1px solid " + (sel[i.id] ? T.green : T.line), borderRadius: 8, cursor: "pointer" } }, React.createElement("input", { type: "checkbox", checked: !!sel[i.id], onChange: () => toggle(i.id), style: { width: 18, height: 18, accentColor: T.green, flexShrink: 0 } }), React.createElement("div", { style: { minWidth: 0, flex: 1 } }, React.createElement("div", { style: { color: T.text, fontWeight: 700, fontSize: 14 } }, i.number, " ", React.createElement("span", { style: { color: T.dim, fontWeight: 400, fontSize: 12 } }, "\xB7 ", fmtDate(i.issueDate))), React.createElement("div", { style: { color: T.dim, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, desc(i))), React.createElement("div", { style: { color: T.mid, fontSize: 13, fontVariantNumeric: "tabular-nums", flexShrink: 0 } }, money(calc(i).total))))));
 }
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-
-
-
-
-
-
-
-
-
 function CustomerEditor(_ref) {
   var c = _ref.c,
     invoices = _ref.invoices,
@@ -13306,134 +12658,62 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 function App() {
-  var _useState = useState(function () {
-      try {
-        return sessionStorage.getItem("pvb-ok") || "";
-      } catch (_unused) {
-        return "";
+  const [mode, setMode] = useState(() => {
+    try {
+      return sessionStorage.getItem("pvb-ok") || "";
+    } catch (e) {
+      return "";
+    }
+  });
+  const unlocked = !!mode, ro = mode === "acct";
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("dash");
+  const [viewId, setViewId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [draftFrom, setDraftFrom] = useState(null);
+  const [saveErr, setSaveErr] = useState(false);
+  const [invStart, setInvStart] = useState("");
+  const [rec, setRec] = useState(null);
+  const loadAll = useCallback(async () => {
+    let [customers, invoices, expenses, settings, recurring, assets, journal] = await Promise.all([loadShared(K.customers), loadShared(K.invoices), loadShared(K.expenses), loadShared(K.settings), loadShared(K.recurring), loadShared(K.assets), loadShared(K.journal)]);
+    {
+      const OLD = "Business debit", NEW = "Business bank account";
+      if ((expenses || []).some((e) => e.account === OLD)) {
+        expenses = expenses.map((e) => e.account === OLD ? Object.assign({}, e, { account: NEW }) : e);
+        saveShared(K.expenses, expenses);
       }
-    }),
-    _useState2 = _slicedToArray(_useState, 2),
-    mode = _useState2[0],
-    setMode = _useState2[1];
-  var unlocked = !!mode,
-    ro = mode === "acct";
-  var _useState3 = useState(null),
-    _useState4 = _slicedToArray(_useState3, 2),
-    data = _useState4[0],
-    setData = _useState4[1];
-  var _useState5 = useState("dash"),
-    _useState6 = _slicedToArray(_useState5, 2),
-    tab = _useState6[0],
-    setTab = _useState6[1];
-  var _useState7 = useState(null),
-    _useState8 = _slicedToArray(_useState7, 2),
-    viewId = _useState8[0],
-    setViewId = _useState8[1];
-  var _useState9 = useState(null),
-    _useState0 = _slicedToArray(_useState9, 2),
-    editing = _useState0[0],
-    setEditing = _useState0[1];
-  var _useState1 = useState(null),
-    _useState10 = _slicedToArray(_useState1, 2),
-    draftFrom = _useState10[0],
-    setDraftFrom = _useState10[1];
-  var _useState11 = useState(false),
-    _useState12 = _slicedToArray(_useState11, 2),
-    saveErr = _useState12[0],
-    setSaveErr = _useState12[1];
-  var _useState13 = useState(""),
-    _useState14 = _slicedToArray(_useState13, 2),
-    invStart = _useState14[0],
-    setInvStart = _useState14[1];
-  var _useState15 = useState(null),
-    _useState16 = _slicedToArray(_useState15, 2),
-    rec = _useState16[0],
-    setRec = _useState16[1];
-  var loadAll = useCallback(_asyncToGenerator(_regenerator().m(function _callee() {
-    var _yield$Promise$all, _yield$Promise$all2, customers, invoices, expenses, settings, recurring, assets, journal, OLD, NEW, st0, seen, fixed, ex2;
-    return _regenerator().w(function (_context) {
-      while (1) switch (_context.n) {
-        case 0:
-          _context.n = 1;
-          return Promise.all([loadShared(K.customers), loadShared(K.invoices), loadShared(K.expenses), loadShared(K.settings), loadShared(K.recurring), loadShared(K.assets), loadShared(K.journal)]);
-        case 1:
-          _yield$Promise$all = _context.v;
-          _yield$Promise$all2 = _slicedToArray(_yield$Promise$all, 7);
-          customers = _yield$Promise$all2[0];
-          invoices = _yield$Promise$all2[1];
-          expenses = _yield$Promise$all2[2];
-          settings = _yield$Promise$all2[3];
-          recurring = _yield$Promise$all2[4];
-          assets = _yield$Promise$all2[5];
-          journal = _yield$Promise$all2[6];
-          OLD = "Business debit", NEW = "Business bank account";
-          if ((expenses || []).some(function (e) {
-            return e.account === OLD;
-          })) {
-            expenses = expenses.map(function (e) {
-              return e.account === OLD ? Object.assign({}, e, {
-                account: NEW
-              }) : e;
-            });
-            saveShared(K.expenses, expenses);
-          }
-          st0 = settings || {};
-          if ((st0.payAccounts || []).some(function (a) {
-            return a.name === OLD;
-          }) || (st0.bankSkip || []).some(function (k) {
-            return String(k).indexOf(OLD + "|") === 0;
-          })) {
-            settings = Object.assign({}, st0, {
-              payAccounts: (st0.payAccounts || []).map(function (a) {
-                return a.name === OLD ? Object.assign({}, a, {
-                  name: NEW
-                }) : a;
-              }),
-              bankSkip: (st0.bankSkip || []).map(function (k) {
-                return String(k).indexOf(OLD + "|") === 0 ? NEW + String(k).slice(OLD.length) : k;
-              })
-            });
-            saveShared(K.settings, settings);
-          }
-          seen = {};
-          fixed = false;
-          ex2 = (expenses || []).map(function (e) {
-            if (seen[e.id]) {
-              fixed = true;
-              return Object.assign({}, e, {
-                id: uid() + Math.random()
-              });
-            }
-            seen[e.id] = 1;
-            return e;
-          });
-          if (fixed) {
-            expenses = ex2;
-            saveShared(K.expenses, expenses);
-          }
-          setData({
-            customers: customers || [],
-            invoices: invoices || [],
-            expenses: expenses || [],
-            recurring: recurring || [],
-            assets: assets || [],
-            journal: journal || [],
-            settings: _objectSpread(_objectSpread({}, DEFAULT_SETTINGS), settings || {})
-          });
-        case 2:
-          return _context.a(2);
+      const st0 = settings || {};
+      if ((st0.payAccounts || []).some((a) => a.name === OLD) || (st0.bankSkip || []).some((k) => String(k).indexOf(OLD + "|") === 0)) {
+        settings = Object.assign({}, st0, { payAccounts: (st0.payAccounts || []).map((a) => a.name === OLD ? Object.assign({}, a, { name: NEW }) : a), bankSkip: (st0.bankSkip || []).map((k) => String(k).indexOf(OLD + "|") === 0 ? NEW + String(k).slice(OLD.length) : k) });
+        saveShared(K.settings, settings);
       }
-    }, _callee);
-  })), []);
-  useEffect(function () {
+    }
+    {
+      const seen = {};
+      let fixed = false;
+      const ex2 = (expenses || []).map((e) => {
+        if (seen[e.id]) {
+          fixed = true;
+          return Object.assign({}, e, { id: uid() + Math.random() });
+        }
+        seen[e.id] = 1;
+        return e;
+      });
+      if (fixed) {
+        expenses = ex2;
+        saveShared(K.expenses, expenses);
+      }
+    }
+    setData({ customers: customers || [], invoices: invoices || [], expenses: expenses || [], recurring: recurring || [], assets: assets || [], journal: journal || [], settings: { ...DEFAULT_SETTINGS, ...settings || {} } });
+  }, []);
+  useEffect(() => {
     if (unlocked) loadAll();
   }, [unlocked, loadAll]);
   BK.tab = tab;
-  var tabHist = useRef([]);
-  var tabLast = useRef(tab);
-  var tabSkip = useRef(false);
-  useEffect(function () {
+  const tabHist = useRef([]);
+  const tabLast = useRef(tab);
+  const tabSkip = useRef(false);
+  useEffect(() => {
     if (tabSkip.current) {
       tabSkip.current = false;
       tabLast.current = tab;
@@ -13445,10 +12725,10 @@ function App() {
       tabLast.current = tab;
     }
   }, [tab]);
-  useEffect(function () {
+  useEffect(() => {
     if (!unlocked) return;
-    BK.goDash = function () {
-      var p = tabHist.current.pop();
+    BK.goDash = () => {
+      const p = tabHist.current.pop();
       if (p) {
         tabSkip.current = true;
         setInvStart("");
@@ -13464,404 +12744,209 @@ function App() {
     };
     BK.toast = setTopMsg;
     bkInstall();
-    return function () {
+    return () => {
       bkRemove();
       BK.goDash = null;
       BK.toast = null;
     };
   }, [unlocked]);
-  useEffect(function () {
+  useEffect(() => {
     if (!unlocked) return;
-    var f = function f() {
+    const f = () => {
       if (!editing) loadAll();
     };
     window.addEventListener("focus", f);
-    return function () {
-      return window.removeEventListener("focus", f);
-    };
+    return () => window.removeEventListener("focus", f);
   }, [unlocked, editing, loadAll]);
-  var dataRef = useRef(null);
-  var dirty = useRef(false);
+  const dataRef = useRef(null);
+  const dirty = useRef(false);
   dataRef.current = data;
-  var save = function save(key, value) {
+  const save = (key, value) => {
     dirty.current = true;
-    setData(function (d) {
-      var n = _objectSpread(_objectSpread({}, d), {}, _defineProperty({}, key, value));
+    setData((d) => {
+      const n = { ...d, [key]: value };
       dataRef.current = n;
       return n;
     });
-    saveShared(K[key], value).then(function (ok) {
-      return setSaveErr(!ok);
-    });
+    saveShared(K[key], value).then((ok) => setSaveErr(!ok));
   };
-  var endSession = function endSession() {
+  const endSession = () => {
     if (mode === "owner" && dirty.current && dataRef.current) {
       dirty.current = false;
-      writeBackup(dataRef.current).then(function (ok) {
+      writeBackup(dataRef.current).then((ok) => {
         if (!ok) dirty.current = true;
       });
     }
   };
-  useEffect(function () {
+  useEffect(() => {
     if (mode !== "owner") return;
-    var h = function h() {
+    const h = () => {
       if (document.visibilityState === "hidden") endSession();
     };
     document.addEventListener("visibilitychange", h);
     window.addEventListener("pagehide", endSession);
-    return function () {
+    return () => {
       document.removeEventListener("visibilitychange", h);
       window.removeEventListener("pagehide", endSession);
     };
   });
-  var _useState17 = useState(false),
-    _useState18 = _slicedToArray(_useState17, 2),
-    syncing = _useState18[0],
-    setSyncing = _useState18[1];
-  var doSync = function () {
-    var _doSync = _asyncToGenerator(_regenerator().m(function _callee2() {
-      return _regenerator().w(function (_context2) {
-        while (1) switch (_context2.n) {
-          case 0:
-            setSyncing(true);
-            _context2.n = 1;
-            return loadAll();
-          case 1:
-            setTimeout(function () {
-              return setSyncing(false);
-            }, 400);
-          case 2:
-            return _context2.a(2);
-        }
-      }, _callee2);
-    }));
-    function doSync() {
-      return _doSync.apply(this, arguments);
-    }
-    return doSync;
-  }();
-  var _useState19 = useState(null),
-    _useState20 = _slicedToArray(_useState19, 2),
-    rstFile = _useState20[0],
-    setRstFile = _useState20[1];
-  var _useState21 = useState(""),
-    _useState22 = _slicedToArray(_useState21, 2),
-    topMsg = _useState22[0],
-    setTopMsg = _useState22[1];
-  var backupNow = function backupNow() {
-    downloadText("pleasantview-books-backup-".concat(todayStr(), ".json"), JSON.stringify({
-      customers: data.customers,
-      invoices: data.invoices,
-      expenses: data.expenses,
-      recurring: data.recurring || [],
-      assets: data.assets || [],
-      journal: data.journal || [],
-      settings: data.settings
-    }, null, 2), "application/json");
-    setTopMsg("Backup downloaded.");
-    setTimeout(function () {
-      return setTopMsg("");
-    }, 4000);
+  const [syncing, setSyncing] = useState(false);
+  const doSync = async () => {
+    setSyncing(true);
+    await loadAll();
+    setTimeout(() => setSyncing(false), 400);
   };
-  var readRestore = function readRestore(file) {
+  const [rstFile, setRstFile] = useState(null);
+  const [topMsg, setTopMsg] = useState("");
+  const backupNow = () => {
+    downloadText(`pleasantview-books-backup-${todayStr()}.json`, JSON.stringify({ customers: data.customers, invoices: data.invoices, expenses: data.expenses, recurring: data.recurring || [], assets: data.assets || [], journal: data.journal || [], settings: data.settings }, null, 2), "application/json");
+    setTopMsg("Backup downloaded.");
+    setTimeout(() => setTopMsg(""), 4e3);
+  };
+  const readRestore = (file) => {
     if (!file) return;
-    var fr = new FileReader();
-    fr.onload = function () {
+    const fr = new FileReader();
+    fr.onload = () => {
       try {
-        var j = JSON.parse(fr.result);
+        const j = JSON.parse(fr.result);
         if (!Array.isArray(j.invoices) || !Array.isArray(j.customers)) throw new Error();
         setRstFile(j);
-      } catch (_unused2) {
+      } catch (e) {
         setTopMsg("That file is not a Pleasantview Books backup.");
-        setTimeout(function () {
-          return setTopMsg("");
-        }, 5000);
+        setTimeout(() => setTopMsg(""), 5e3);
       }
     };
     fr.readAsText(file);
   };
-  var applyRestore = function () {
-    var _applyRestore = _asyncToGenerator(_regenerator().m(function _callee3() {
-      var j;
-      return _regenerator().w(function (_context3) {
-        while (1) switch (_context3.n) {
-          case 0:
-            j = rstFile;
-            setRstFile(null);
-            _context3.n = 1;
-            return writeBackup(data, "pvb-backup-pre-restore");
-          case 1:
-            save("customers", j.customers);
-            save("invoices", j.invoices);
-            save("expenses", j.expenses || []);
-            save("recurring", j.recurring || []);
-            save("assets", j.assets || []);
-            save("journal", j.journal || []);
-            if (j.settings) save("settings", _objectSpread(_objectSpread({}, DEFAULT_SETTINGS), j.settings));
-            setTopMsg("Backup restored.");
-            setTimeout(function () {
-              return setTopMsg("");
-            }, 5000);
-          case 2:
-            return _context3.a(2);
-        }
-      }, _callee3);
-    }));
-    function applyRestore() {
-      return _applyRestore.apply(this, arguments);
-    }
-    return applyRestore;
-  }();
-  var unlock = function unlock(m, pin, keep) {
+  const applyRestore = async () => {
+    const j = rstFile;
+    setRstFile(null);
+    await writeBackup(data, "pvb-backup-pre-restore");
+    save("customers", j.customers);
+    save("invoices", j.invoices);
+    save("expenses", j.expenses || []);
+    save("recurring", j.recurring || []);
+    save("assets", j.assets || []);
+    save("journal", j.journal || []);
+    if (j.settings) save("settings", { ...DEFAULT_SETTINGS, ...j.settings });
+    setTopMsg("Backup restored.");
+    setTimeout(() => setTopMsg(""), 5e3);
+  };
+  const unlock = (m, pin, keep) => {
     try {
       sessionStorage.setItem("pvb-ok", m);
       sessionStorage.setItem("pvb-pin", m === "owner" ? pin : "");
-      if (keep) localStorage.setItem("pvb-keep", JSON.stringify({
-        exp: Date.now() + 8 * 3600 * 1000,
-        ok: m,
-        pin: m === "owner" ? pin : "",
-        auth: sessionStorage.getItem("pvb-auth") || ""
-      }));else localStorage.removeItem("pvb-keep");
-    } catch (_unused3) {}
+      if (keep) localStorage.setItem("pvb-keep", JSON.stringify({ exp: Date.now() + 8 * 3600 * 1e3, ok: m, pin: m === "owner" ? pin : "", auth: sessionStorage.getItem("pvb-auth") || "" }));
+      else localStorage.removeItem("pvb-keep");
+    } catch (e) {
+    }
     setMode(m);
   };
-  var lock = function lock() {
+  const lock = () => {
     endSession();
     authLogout();
     try {
       sessionStorage.removeItem("pvb-ok");
       sessionStorage.removeItem("pvb-pin");
       localStorage.removeItem("pvb-keep");
-    } catch (_unused4) {}
+    } catch (e) {
+    }
     setMode("");
     setTab("dash");
     setViewId(null);
     setData(null);
   };
-  useEffect(function () {
-    var drop = function drop() {
+  useEffect(() => {
+    const drop = () => {
       try {
         sessionStorage.removeItem("pvb-ok");
         sessionStorage.removeItem("pvb-pin");
         localStorage.removeItem("pvb-keep");
-      } catch (_unused5) {}
+      } catch (e) {
+      }
       setMode("");
       setTab("dash");
       setViewId(null);
       setData(null);
     };
-    authNeedsLogin().then(function (need) {
+    authNeedsLogin().then((need) => {
       if (need) drop();
     });
     window.addEventListener("pvb-auth-expired", drop);
-    return function () {
-      return window.removeEventListener("pvb-auth-expired", drop);
-    };
+    return () => window.removeEventListener("pvb-auth-expired", drop);
   }, []);
-  if (!unlocked) return React.createElement(Lock, {
-    onUnlock: unlock
-  });
-  if (!data) return React.createElement("div", {
-    style: {
-      padding: 60,
-      textAlign: "center",
-      color: T.dim
-    }
-  }, "Loading\u2026");
+  if (!unlocked) return React.createElement(Lock, { onUnlock: unlock });
+  if (!data) return React.createElement("div", { style: { padding: 60, textAlign: "center", color: T.dim } }, "Loading\u2026");
   FY_END = data.settings.fyEndMonth || 9;
   NAME_MODE = data.settings.nameDisplay || "contact";
-  var inv = viewId != null ? data.invoices.find(function (i) {
-    return i.id === viewId;
-  }) : null;
-  var updateInv = function updateInv(next) {
-    return save("invoices", data.invoices.map(function (i) {
-      return i.id === next.id ? next : i;
-    }));
-  };
-  var saveInvoice = function saveInvoice(f, isNew) {
-    var clean = _objectSpread(_objectSpread({}, f), {}, {
-      lines: f.lines.filter(function (l) {
-        return l.desc || parseFloat(l.rate) > 0;
-      }),
-      taxRate: parseFloat(f.taxRate) || 0
-    });
+  const inv = viewId != null ? data.invoices.find((i) => i.id === viewId) : null;
+  const updateInv = (next) => save("invoices", data.invoices.map((i) => i.id === next.id ? next : i));
+  const saveInvoice = (f, isNew) => {
+    const clean = { ...f, lines: f.lines.filter((l) => l.desc || parseFloat(l.rate) > 0), taxRate: parseFloat(f.taxRate) || 0 };
     if (isNew) {
-      save("invoices", [].concat(_toConsumableArray(data.invoices), [clean]));
-      var adv = advanceCounter(data.settings, f.number);
+      save("invoices", [...data.invoices, clean]);
+      const adv = advanceCounter(data.settings, f.number);
       if (adv) save("settings", adv);
     } else updateInv(clean);
     setEditing(null);
     setDraftFrom(null);
     setViewId(clean.id);
   };
-  var duplicate = function duplicate() {
-    var _TERMS$inv$terms;
-    var s = data.settings;
+  const duplicate = () => {
+    var _a;
+    const s = data.settings;
     setViewId(null);
-    setDraftFrom(_objectSpread(_objectSpread({}, JSON.parse(JSON.stringify(inv))), {}, {
-      lines: inv.lines.map(function (l) {
-        var _JSON$parse = JSON.parse(JSON.stringify(l)),
-          visitIds = _JSON$parse.visitIds,
-          rest = _objectWithoutProperties(_JSON$parse, _excluded);
-        return rest;
-      }),
-      id: uid(),
-      number: nextFreeNumber(s, todayStr(), data.invoices),
-      status: "Draft",
-      payments: [],
-      emails: [],
-      archived: false,
-      issueDate: todayStr(),
-      dueDate: addDays(todayStr(), (_TERMS$inv$terms = TERMS[inv.terms]) !== null && _TERMS$inv$terms !== void 0 ? _TERMS$inv$terms : 15),
-      createdAt: new Date().toISOString(),
-      sentAt: undefined
-    }));
+    setDraftFrom({ ...JSON.parse(JSON.stringify(inv)), lines: inv.lines.map((l) => {
+      const { visitIds, ...rest } = JSON.parse(JSON.stringify(l));
+      return rest;
+    }), id: uid(), number: nextFreeNumber(s, todayStr(), data.invoices), status: "Draft", payments: [], emails: [], archived: false, issueDate: todayStr(), dueDate: addDays(todayStr(), (_a = TERMS[inv.terms]) != null ? _a : 15), createdAt: (new Date()).toISOString(), sentAt: void 0 });
     setEditing("new");
   };
-  var generateRecurring = function () {
-    var _generateRecurring = _asyncToGenerator(_regenerator().m(function _callee4(items, emailNow, progress) {
-      var settings, newInvs, recMap, failed, emailed, n, _loop, k;
-      return _regenerator().w(function (_context5) {
-        while (1) switch (_context5.n) {
-          case 0:
-            settings = data.settings;
-            newInvs = [];
-            recMap = {};
-            failed = [];
-            emailed = 0, n = 0;
-            items.forEach(function (_ref2) {
-              var t = _ref2.t,
-                dates = _ref2.dates;
-              dates.forEach(function (d) {
-                var _TERMS$t$terms;
-                var number = nextInvoiceNumber(settings, d);
-                var adv = advanceCounter(settings, number);
-                if (adv) settings = adv;
-                newInvs.push({
-                  id: uid() + n++,
-                  number: number,
-                  customerId: t.customerId,
-                  issueDate: d,
-                  terms: t.terms,
-                  dueDate: addDays(d, (_TERMS$t$terms = TERMS[t.terms]) !== null && _TERMS$t$terms !== void 0 ? _TERMS$t$terms : 15),
-                  lines: t.lines.map(function (l, i) {
-                    return _objectSpread(_objectSpread({}, l), {}, {
-                      id: uid() + n + i
-                    });
-                  }),
-                  taxOn: t.taxOn,
-                  taxRate: t.taxRate,
-                  discount: "",
-                  notes: t.notes || "",
-                  reference: applyTokens(t.reference, d),
-                  status: "Draft",
-                  payments: [],
-                  createdAt: new Date().toISOString(),
-                  recurringId: t.id
-                });
-              });
-              var nextDate = nextAfterRun(t, dates);
-              recMap[t.id] = _objectSpread(_objectSpread({}, t), {}, {
-                nextDate: nextDate,
-                lastRun: todayStr(),
-                active: t.active
-              });
-            });
-            if (!emailNow) {
-              _context5.n = 3;
-              break;
-            }
-            _loop = _regenerator().m(function _loop() {
-              var inv, cust, c, s, msg, r;
-              return _regenerator().w(function (_context4) {
-                while (1) switch (_context4.n) {
-                  case 0:
-                    inv = newInvs[k];
-                    progress("Emailing ".concat(k + 1, " of ").concat(newInvs.length, "\u2026"));
-                    cust = data.customers.find(function (c) {
-                      return c.id === inv.customerId;
-                    }) || {}, c = calc(inv), s = settings;
-                    msg = "Hi ".concat((cust.name || "").split(" ")[0] || "there", ",\n\nPlease find invoice ").concat(inv.number, " below for ").concat(money(c.total), ", due ").concat(fmtDate(inv.dueDate), ".\n\nThank you,\n").concat(s.businessName);
-                    _context4.n = 1;
-                    return sendEmail({
-                      to: cust.email,
-                      cc: s.emailCopyToMe !== false && s.email ? s.email : "",
-                      subject: "Invoice ".concat(inv.number, " from ").concat(s.businessName),
-                      html: invoiceEmailHtml({
-                        inv: inv,
-                        cust: cust,
-                        s: s,
-                        c: c,
-                        intro: msg
-                      }),
-                      text: msg,
-                      fromName: s.businessName,
-                      replyTo: s.email || "",
-                      logo: LOGO_URL.split(",")[1],
-                      pdf: invoicePdfBase64({
-                        inv: inv,
-                        cust: cust,
-                        s: s,
-                        c: c
-                      }),
-                      pdfName: "Invoice-".concat(inv.number, ".pdf")
-                    });
-                  case 1:
-                    r = _context4.v;
-                    if (r.ok) {
-                      inv.status = "Sent";
-                      inv.sentAt = new Date().toISOString();
-                      inv.emails = [{
-                        at: new Date().toISOString(),
-                        to: cust.email,
-                        kind: "invoice"
-                      }];
-                      emailed++;
-                    } else failed.push("".concat(inv.number, " (").concat(r.error, ")"));
-                  case 2:
-                    return _context4.a(2);
-                }
-              }, _loop);
-            });
-            k = 0;
-          case 1:
-            if (!(k < newInvs.length)) {
-              _context5.n = 3;
-              break;
-            }
-            return _context5.d(_regeneratorValues(_loop()), 2);
-          case 2:
-            k++;
-            _context5.n = 1;
-            break;
-          case 3:
-            save("invoices", [].concat(_toConsumableArray(data.invoices), newInvs));
-            save("settings", settings);
-            save("recurring", (data.recurring || []).map(function (t) {
-              return recMap[t.id] || t;
-            }));
-            return _context5.a(2, {
-              created: newInvs.length,
-              emailed: emailed,
-              failed: failed
-            });
-        }
-      }, _callee4);
-    }));
-    function generateRecurring(_x, _x2, _x3) {
-      return _generateRecurring.apply(this, arguments);
+  const generateRecurring = async (items, emailNow, progress) => {
+    let settings = data.settings;
+    const newInvs = [];
+    const recMap = {};
+    const failed = [];
+    let emailed = 0, n = 0;
+    items.forEach(({ t, dates }) => {
+      dates.forEach((d) => {
+        var _a;
+        const number = nextInvoiceNumber(settings, d);
+        const adv = advanceCounter(settings, number);
+        if (adv) settings = adv;
+        newInvs.push({ id: uid() + n++, number, customerId: t.customerId, issueDate: d, terms: t.terms, dueDate: addDays(d, (_a = TERMS[t.terms]) != null ? _a : 15), lines: t.lines.map((l, i) => ({ ...l, id: uid() + n + i })), taxOn: t.taxOn, taxRate: t.taxRate, discount: "", notes: t.notes || "", reference: applyTokens(t.reference, d), status: "Draft", payments: [], createdAt: (new Date()).toISOString(), recurringId: t.id });
+      });
+      const nextDate = nextAfterRun(t, dates);
+      recMap[t.id] = { ...t, nextDate, lastRun: todayStr(), active: t.active };
+    });
+    if (emailNow) {
+      for (let k = 0; k < newInvs.length; k++) {
+        const inv2 = newInvs[k];
+        progress(`Emailing ${k + 1} of ${newInvs.length}\u2026`);
+        const cust = data.customers.find((c2) => c2.id === inv2.customerId) || {}, c = calc(inv2), s = settings;
+        const msg = `Hi ${(cust.name || "").split(" ")[0] || "there"},
+
+Please find invoice ${inv2.number} below for ${money(c.total)}, due ${fmtDate(inv2.dueDate)}.
+
+Thank you,
+${s.businessName}`;
+        const r = await sendEmail({ to: cust.email, cc: s.emailCopyToMe !== false && s.email ? s.email : "", subject: `Invoice ${inv2.number} from ${s.businessName}`, html: invoiceEmailHtml({ inv: inv2, cust, s, c, intro: msg }), text: msg, fromName: s.businessName, replyTo: s.email || "", logo: LOGO_URL.split(",")[1], pdf: invoicePdfBase64({ inv: inv2, cust, s, c }), pdfName: `Invoice-${inv2.number}.pdf` });
+        if (r.ok) {
+          inv2.status = "Sent";
+          inv2.sentAt = (new Date()).toISOString();
+          inv2.emails = [{ at: (new Date()).toISOString(), to: cust.email, kind: "invoice" }];
+          emailed++;
+        } else failed.push(`${inv2.number} (${r.error})`);
+      }
     }
-    return generateRecurring;
-  }();
-  var setNameMode = function setNameMode(m) {
-    return save("settings", _objectSpread(_objectSpread({}, data.settings), {}, {
-      nameDisplay: m
-    }));
+    save("invoices", [...data.invoices, ...newInvs]);
+    save("settings", settings);
+    save("recurring", (data.recurring || []).map((t) => recMap[t.id] || t));
+    return { created: newInvs.length, emailed, failed };
   };
-  var tabs = [["dash", "home", "Home"], ["invoices", "file", "Invoices"], ["expenses", "receipt", "Expenses"], ["customers", "users", "Clients"], ["accounting", "book", "Accounts"], ["reports", "chart", "Reports"]].filter(function (x) {
-    return (!ro || x[0] !== "customers") && (x[0] !== "accounting" || ro || data.settings.showAccounting);
-  });
-  var go = function go(t) {
+  const setNameMode = (m) => save("settings", { ...data.settings, nameDisplay: m });
+  const tabs = [["dash", "home", "Home"], ["invoices", "file", "Invoices"], ["expenses", "receipt", "Expenses"], ["customers", "users", "Clients"], ["accounting", "book", "Accounts"], ["reports", "chart", "Reports"]].filter((x) => (!ro || x[0] !== "customers") && (x[0] !== "accounting" || ro || data.settings.showAccounting));
+  const go = (t) => {
     if (t === "new-invoice") {
       setDraftFrom(null);
       setEditing("new");
@@ -13873,364 +12958,24 @@ function App() {
       setTab(t);
     }
   };
-  var IB = {
-    background: "transparent",
-    border: "1px solid ".concat(T.line),
-    borderRadius: 8,
-    padding: "0 6px",
-    minHeight: 36,
-    minWidth: 36,
-    color: T.mid,
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontFamily: "inherit"
-  };
-  return React.createElement("div", null, React.createElement("style", null, "@keyframes spin{to{transform:rotate(360deg)}}"), React.createElement("div", {
-    className: "no-print",
-    style: {
-      position: "sticky",
-      top: 0,
-      zIndex: 50,
-      background: "var(--bar)",
-      backdropFilter: "blur(8px)",
-      borderBottom: "1px solid ".concat(T.line),
-      padding: "calc(10px + env(safe-area-inset-top, 0px)) 16px 10px"
-    }
-  }, React.createElement("div", {
-    style: {
-      maxWidth: 760,
-      margin: "0 auto",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, React.createElement("div", {
-    style: {
-      minWidth: 0,
-      display: "flex",
-      alignItems: "center",
-      gap: 10
-    }
-  }, React.createElement("img", {
-    "data-applogo": true,
-    src: LOGO_URL,
-    alt: "",
-    style: {
-      height: 38,
-      width: "auto",
-      flexShrink: 0,
-      borderRadius: 6,
-      background: "#fff",
-      padding: 2
-    }
-  }), React.createElement("div", {
-    style: {
-      fontSize: 16,
-      fontWeight: 700,
-      color: T.text,
-      letterSpacing: "-0.01em",
-      whiteSpace: "nowrap",
-      overflow: "hidden",
-      textOverflow: "ellipsis"
-    }
-  }, "Pleasantview"), React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: T.dim,
-      letterSpacing: "0.14em",
-      textTransform: "uppercase"
-    }
-  }, "Books")), ro ? React.createElement("button", {
-    onClick: lock,
-    "aria-label": "Exit",
-    style: {
-      background: "transparent",
-      border: "1px solid ".concat(T.line),
-      color: T.mid,
-      borderRadius: 10,
-      padding: "8px 12px",
-      cursor: "pointer",
-      fontFamily: "inherit",
-      fontWeight: 700,
-      fontSize: 13,
-      display: "flex",
-      alignItems: "center",
-      gap: 6
-    }
-  }, React.createElement(Ico, {
-    n: "lock",
-    size: 15
-  }), " View only \xB7 Exit") : React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 4,
-      flexShrink: 0,
-      marginLeft: 8
-    }
-  }, React.createElement("button", {
-    onClick: doSync,
-    title: "Refresh",
-    "aria-label": "Refresh",
-    style: _objectSpread(_objectSpread({}, IB), {}, {
-      color: syncing ? T.green : T.dim
-    })
-  }, React.createElement("span", {
-    style: {
-      display: "inline-flex",
-      animation: syncing ? "spin 0.8s linear infinite" : "none"
-    }
-  }, React.createElement(Ico, {
-    n: "refresh",
-    size: 17
-  }))), React.createElement("button", {
-    onClick: backupNow,
-    title: "Back up",
-    "aria-label": "Back up",
-    style: IB
-  }, React.createElement(Ico, {
-    n: "download",
-    size: 17
-  })), React.createElement("label", {
-    title: "Restore",
-    "aria-label": "Restore",
-    style: IB
-  }, React.createElement(Ico, {
-    n: "upload",
-    size: 17
-  }), React.createElement("input", {
-    type: "file",
-    accept: "application/json,.json",
-    style: {
-      display: "none"
-    },
-    onChange: function onChange(e) {
-      readRestore(e.target.files[0]);
-      e.target.value = "";
-    }
-  })), React.createElement("button", {
-    onClick: function onClick() {
-      return setTab("settings");
-    },
-    title: "Settings",
-    "aria-label": "Settings",
-    style: _objectSpread(_objectSpread({}, IB), {}, {
-      background: tab === "settings" ? "rgba(120,180,60,0.12)" : "transparent",
-      border: "1px solid ".concat(tab === "settings" ? T.green : T.line),
-      color: tab === "settings" ? T.green : T.mid
-    })
-  }, React.createElement(Ico, {
-    n: "gear",
-    size: 17
-  })), React.createElement("button", {
-    onClick: lock,
-    title: "Log out",
-    "aria-label": "Log out",
-    style: _objectSpread(_objectSpread({}, IB), {}, {
-      background: "rgba(239,68,68,0.08)",
-      border: "1px solid rgba(239,68,68,0.25)",
-      color: T.red
-    })
-  }, React.createElement(Ico, {
-    n: "lock",
-    size: 17
-  }))))), topMsg && React.createElement("div", {
-    className: "no-print",
-    style: {
-      background: "rgba(120,180,60,0.12)",
-      color: T.green,
-      fontSize: 13,
-      textAlign: "center",
-      padding: 8
-    }
-  }, topMsg), saveErr && React.createElement("div", {
-    className: "no-print",
-    style: {
-      background: "rgba(239,68,68,0.12)",
-      color: T.red,
-      fontSize: 13,
-      textAlign: "center",
-      padding: 8
-    }
-  }, "Could not save to the cloud. Check your connection and try again."), React.createElement("main", {
-    className: "no-print",
-    style: {
-      maxWidth: 760,
-      margin: "0 auto",
-      padding: "20px 16px 110px"
-    }
-  }, tab === "dash" && React.createElement(Dashboard, {
-    data: data,
-    go: go,
-    openInvoice: setViewId,
-    ro: ro,
-    openRecurringDue: function openRecurringDue() {
-      return setRec("due");
-    }
-  }), tab === "invoices" && React.createElement(InvoiceList, {
-    key: invStart,
-    startFilter: invStart,
-    data: data,
-    openInvoice: setViewId,
-    newInvoice: function newInvoice() {
-      return go("new-invoice");
-    },
-    ro: ro,
-    openRecurring: function openRecurring() {
-      return setRec("list");
-    },
-    onMode: ro ? null : setNameMode
-  }), tab === "expenses" && React.createElement(Expenses, {
-    data: data,
-    save: save,
-    ro: ro
-  }), tab === "customers" && !ro && React.createElement(Customers, {
-    data: data,
-    save: save,
-    onMode: setNameMode,
-    openInvoice: function openInvoice(id) {
-      setTab("invoices");
-      setViewId(id);
-    }
-  }), tab === "accounting" && React.createElement(Accounting, {
-    data: data,
-    save: save,
-    ro: ro,
-    openInvoice: function openInvoice(id) {
-      setTab("invoices");
-      setViewId(id);
-    }
-  }), tab === "reports" && React.createElement(Reports, {
-    data: data
-  }), tab === "settings" && !ro && React.createElement(Settings, {
-    data: data,
-    save: save,
-    lock: lock,
-    reload: loadAll
-  })), React.createElement("nav", {
-    className: "no-print",
-    style: {
-      position: "fixed",
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: "var(--bar2)",
-      borderTop: "1px solid ".concat(T.line),
-      paddingBottom: "env(safe-area-inset-bottom, 0px)",
-      zIndex: 60
-    }
-  }, React.createElement("div", {
-    style: {
-      maxWidth: 760,
-      margin: "0 auto",
-      display: "grid",
-      gridTemplateColumns: "repeat(".concat(tabs.length, ",1fr)")
-    }
-  }, tabs.map(function (_ref3) {
-    var _ref4 = _slicedToArray(_ref3, 3),
-      id = _ref4[0],
-      ic = _ref4[1],
-      label = _ref4[2];
-    return React.createElement("button", {
-      key: id,
-      onClick: function onClick() {
-        setInvStart("");
-        setTab(id);
-      },
-      style: {
-        background: "none",
-        border: "none",
-        color: tab === id ? T.green : T.dim,
-        padding: "10px 0 9px",
-        cursor: "pointer",
-        fontFamily: "inherit",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 3,
-        fontSize: 11,
-        fontWeight: 700,
-        borderTop: "2px solid ".concat(tab === id ? T.green : "transparent")
-      }
-    }, React.createElement(Ico, {
-      n: ic,
-      size: 20
-    }), label);
-  }))), inv && !editing && React.createElement(InvoiceView, {
-    data: data,
-    inv: inv,
-    ro: ro,
-    onRecurring: function onRecurring() {
-      setViewId(null);
-      setRec({
-        seed: {
-          id: uid(),
-          customerId: inv.customerId,
-          lines: inv.lines.map(function (l) {
-            return _objectSpread(_objectSpread({}, l), {}, {
-              id: uid() + Math.random()
-            });
-          }),
-          taxOn: inv.taxOn,
-          taxRate: inv.taxRate,
-          notes: inv.notes || "",
-          reference: inv.reference || "",
-          terms: inv.terms,
-          frequency: "monthly",
-          anchor: 31,
-          startDate: todayStr(),
-          endDate: "",
-          nextDate: "",
-          active: true,
-          isNew: true
-        }
-      });
-    },
-    onClose: function onClose() {
-      return setViewId(null);
-    },
-    onEdit: function onEdit() {
-      return setEditing(inv);
-    },
-    onUpdate: updateInv,
-    onDuplicate: duplicate,
-    onDelete: function onDelete() {
-      save("invoices", data.invoices.filter(function (i) {
-        return i.id !== inv.id;
-      }));
-      setViewId(null);
-    }
-  }), rstFile && React.createElement(Confirm, {
-    msg: "Replace everything in the app with this backup (".concat(rstFile.customers.length, " clients, ").concat(rstFile.invoices.length, " invoices, ").concat((rstFile.expenses || []).length, " expenses)? Anything entered since the backup was made will be replaced. Your current data is saved first so you can undo this from Settings, under Automatic backups."),
-    label: "Restore",
-    onNo: function onNo() {
-      return setRstFile(null);
-    },
-    onYes: applyRestore
-  }), rec && React.createElement(RecurringHub, {
-    data: data,
-    save: save,
-    ro: ro,
-    view: typeof rec === "string" ? rec : "edit",
-    setView: function setView(v) {
-      return setRec(v);
-    },
-    onCreate: generateRecurring,
-    seed: rec.seed
-  }), editing && React.createElement(InvoiceEditor, {
-    data: data,
-    invoice: editing === "new" ? null : editing,
-    importFrom: editing === "new" ? draftFrom : null,
-    onClose: function onClose() {
-      setEditing(null);
-      setDraftFrom(null);
-    },
-    onSave: saveInvoice
-  }));
+  const IB = { background: "transparent", border: `1px solid ${T.line}`, borderRadius: 8, padding: "0 6px", minHeight: 36, minWidth: 36, color: T.mid, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" };
+  return React.createElement("div", null, React.createElement("style", null, "@keyframes spin{to{transform:rotate(360deg)}}"), React.createElement("div", { className: "no-print", style: { position: "sticky", top: 0, zIndex: 50, background: "var(--bar)", backdropFilter: "blur(8px)", borderBottom: `1px solid ${T.line}`, padding: "calc(10px + env(safe-area-inset-top, 0px)) 16px 10px" } }, React.createElement("div", { style: { maxWidth: 760, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" } }, React.createElement("div", { style: { minWidth: 0, display: "flex", alignItems: "center", gap: 10 } }, React.createElement("img", { "data-applogo": true, src: LOGO_URL, alt: "", style: { height: 38, width: "auto", flexShrink: 0, borderRadius: 6, background: "#fff", padding: 2 } }), React.createElement("div", { style: { fontSize: 16, fontWeight: 700, color: T.text, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "Pleasantview"), React.createElement("div", { style: { fontSize: 10, color: T.dim, letterSpacing: "0.14em", textTransform: "uppercase" } }, "Books")), ro ? React.createElement("button", { onClick: lock, "aria-label": "Exit", style: { background: "transparent", border: `1px solid ${T.line}`, color: T.mid, borderRadius: 10, padding: "8px 12px", cursor: "pointer", fontFamily: "inherit", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 6 } }, React.createElement(Ico, { n: "lock", size: 15 }), " View only \xB7 Exit") : React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexShrink: 0, marginLeft: 8 } }, React.createElement("button", { onClick: doSync, title: "Refresh", "aria-label": "Refresh", style: { ...IB, color: syncing ? T.green : T.dim } }, React.createElement("span", { style: { display: "inline-flex", animation: syncing ? "spin 0.8s linear infinite" : "none" } }, React.createElement(Ico, { n: "refresh", size: 17 }))), React.createElement("button", { onClick: backupNow, title: "Back up", "aria-label": "Back up", style: IB }, React.createElement(Ico, { n: "download", size: 17 })), React.createElement("label", { title: "Restore", "aria-label": "Restore", style: IB }, React.createElement(Ico, { n: "upload", size: 17 }), React.createElement("input", { type: "file", accept: "application/json,.json", style: { display: "none" }, onChange: (e) => {
+    readRestore(e.target.files[0]);
+    e.target.value = "";
+  } })), React.createElement("button", { onClick: () => setTab("settings"), title: "Settings", "aria-label": "Settings", style: { ...IB, background: tab === "settings" ? "rgba(120,180,60,0.12)" : "transparent", border: `1px solid ${tab === "settings" ? T.green : T.line}`, color: tab === "settings" ? T.green : T.mid } }, React.createElement(Ico, { n: "gear", size: 17 })), React.createElement("button", { onClick: lock, title: "Log out", "aria-label": "Log out", style: { ...IB, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", color: T.red } }, React.createElement(Ico, { n: "lock", size: 17 }))))), topMsg && React.createElement("div", { className: "no-print", style: { background: "rgba(120,180,60,0.12)", color: T.green, fontSize: 13, textAlign: "center", padding: 8 } }, topMsg), saveErr && React.createElement("div", { className: "no-print", style: { background: "rgba(239,68,68,0.12)", color: T.red, fontSize: 13, textAlign: "center", padding: 8 } }, "Could not save to the cloud. Check your connection and try again."), React.createElement("main", { className: "no-print", style: { maxWidth: 760, margin: "0 auto", padding: "20px 16px 110px" } }, tab === "dash" && React.createElement(Dashboard, { data, go, openInvoice: setViewId, ro, openRecurringDue: () => setRec("due") }), tab === "invoices" && React.createElement(InvoiceList, { key: invStart, startFilter: invStart, data, openInvoice: setViewId, newInvoice: () => go("new-invoice"), ro, openRecurring: () => setRec("list"), onMode: ro ? null : setNameMode }), tab === "expenses" && React.createElement(Expenses, { data, save, ro }), tab === "customers" && !ro && React.createElement(Customers, { data, save, onMode: setNameMode, openInvoice: (id) => setViewId(id) }), tab === "accounting" && React.createElement(Accounting, { data, save, ro, openInvoice: (id) => setViewId(id) }), tab === "reports" && React.createElement(Reports, { data }), tab === "settings" && !ro && React.createElement(Settings, { data, save, lock, reload: loadAll })), React.createElement("nav", { className: "no-print", style: { position: "fixed", left: 0, right: 0, bottom: 0, background: "var(--bar2)", borderTop: `1px solid ${T.line}`, paddingBottom: "env(safe-area-inset-bottom, 0px)", zIndex: 60 } }, React.createElement("div", { style: { maxWidth: 760, margin: "0 auto", display: "grid", gridTemplateColumns: `repeat(${tabs.length},1fr)` } }, tabs.map(([id, ic, label]) => React.createElement("button", { key: id, onClick: () => {
+    setInvStart("");
+    setTab(id);
+  }, style: { background: "none", border: "none", color: tab === id ? T.green : T.dim, padding: "10px 0 9px", cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700, borderTop: `2px solid ${tab === id ? T.green : "transparent"}` } }, React.createElement(Ico, { n: ic, size: 20 }), label)))), inv && !editing && React.createElement(InvoiceView, { data, inv, ro, onRecurring: () => {
+    setViewId(null);
+    setRec({ seed: { id: uid(), customerId: inv.customerId, lines: inv.lines.map((l) => ({ ...l, id: uid() + Math.random() })), taxOn: inv.taxOn, taxRate: inv.taxRate, notes: inv.notes || "", reference: inv.reference || "", terms: inv.terms, frequency: "monthly", anchor: 31, startDate: todayStr(), endDate: "", nextDate: "", active: true, isNew: true } });
+  }, onClose: () => setViewId(null), onEdit: () => setEditing(inv), onUpdate: updateInv, onDuplicate: duplicate, onDelete: () => {
+    save("invoices", data.invoices.filter((i) => i.id !== inv.id));
+    setViewId(null);
+  } }), rstFile && React.createElement(Confirm, { msg: `Replace everything in the app with this backup (${rstFile.customers.length} clients, ${rstFile.invoices.length} invoices, ${(rstFile.expenses || []).length} expenses)? Anything entered since the backup was made will be replaced. Your current data is saved first so you can undo this from Settings, under Automatic backups.`, label: "Restore", onNo: () => setRstFile(null), onYes: applyRestore }), rec && React.createElement(RecurringHub, { data, save, ro, view: typeof rec === "string" ? rec : "edit", setView: (v) => setRec(v), onCreate: generateRecurring, seed: rec.seed }), editing && React.createElement(InvoiceEditor, { data, invoice: editing === "new" ? null : editing, importFrom: editing === "new" ? draftFrom : null, onClose: () => {
+    setEditing(null);
+    setDraftFrom(null);
+  }, onSave: saveInvoice }));
 }
-
 // ── Year-end package ─────────────────────────────────────────────────────────
 // Suggested GIFI codes (Schedule 125) for the corporate return. Starting point only — accountant confirms.
 var GIFI = {
